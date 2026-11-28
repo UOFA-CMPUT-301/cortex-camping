@@ -98,13 +98,6 @@ private fun OwnerTabScaffold(
                     RoleSwitchPill(currentRole = currentRole, onSwitchRole = onRoleSwitch)
                 },
                 actions = {
-                    IconButton(onClick = onProfileClick) {
-                        Icon(
-                            Icons.Outlined.AccountCircle,
-                            contentDescription = "Profile and settings",
-                            tint = CortexTheme.colors.textPrimary
-                        )
-                    }
                     BellAction(onNotifications, unread)
                 },
                 scrollBehavior = scroll,

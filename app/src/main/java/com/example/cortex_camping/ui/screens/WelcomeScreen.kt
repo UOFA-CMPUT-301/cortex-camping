@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cabin
@@ -30,6 +31,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import com.example.cortex_camping.R
 import coil.compose.AsyncImage
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.example.cortex_camping.ui.components.GuidelinesPolicy
 
 /**
  * Welcome screen presented to non-authenticated users.
@@ -38,10 +46,12 @@ import coil.compose.AsyncImage
 @Composable
 fun WelcomeScreen(
     hasAccount: Boolean = false,
+    accountDescription: String = "Account found on this device",
     onRegisterClick: () -> Unit = {},
     onLoginClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    var showGuidelines by remember {mutableStateOf(false)}
     Box(
         modifier = modifier.fillMaxSize(),
     ) {
@@ -122,7 +132,7 @@ fun WelcomeScreen(
                 ) {
                     if (hasAccount) {
                         Text(
-                            text = "Account found on this device",
+                            text = accountDescription,
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.7f),
                             textAlign = TextAlign.Center,
@@ -136,8 +146,29 @@ fun WelcomeScreen(
                         style = CortexButtonStyle.Filled,
                         modifier = Modifier.fillMaxWidth(),
                     )
+
                 }
             }
+        }
+        // Top Right Policies Button
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(16.dp),
+            contentAlignment = Alignment.TopEnd
+        ) {
+            IconButton(onClick = { showGuidelines = true }) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = "App Policies & Guidelines",
+                    tint = Color.White
+                )
+            }
+        }
+
+        if (showGuidelines) {
+            GuidelinesPolicy(onDismiss = { showGuidelines = false })
         }
     }
 }

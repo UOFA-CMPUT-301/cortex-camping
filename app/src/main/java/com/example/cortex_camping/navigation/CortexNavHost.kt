@@ -309,13 +309,18 @@ fun CortexApp(
             modifier = Modifier.padding(bottom = inner.calculateBottomPadding()),
         ) {
             composable(Routes.WELCOME) {
+                val accounts = mutableListOf<String>()
+                if (vm.owner != null) accounts.add("Campsite Owner")
+                if (vm.entrant != null) accounts.add("Camper")
+                val accountText = if (accounts.isNotEmpty()) {
+                    "Accounts on device: ${accounts.joinToString(", ")}"
+                } else {"None"}
                 WelcomeScreen(
                     hasAccount = vm.canLogIn,
+                    accountDescription = accountText,
                     onRegisterClick = { nav.navigate(Routes.REGISTER) },
                     onLoginClick = {
-                        nav.navigate(Routes.LOGIN_ROLE) {
-                            popUpTo(Routes.WELCOME) { inclusive = true }
-                        }
+                        nav.navigate(Routes.LOGIN_ROLE)
                     }
                 )
             }

@@ -104,16 +104,7 @@ fun LoginRoleScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    if (Role.Owner in roles) {
-                        RoleSelectionRectangleCard(
-                            title = "Campsite Owner",
-                            subtitle = "List campsites, manage availability & host lotteries.",
-                            icon = Icons.Outlined.Storefront,
-                            onClick = { onSelectRole(Role.Owner) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-
+                    // camper button
                     if (Role.User in roles) {
                         RoleSelectionRectangleCard(
                             title = "Camper",
@@ -123,7 +114,17 @@ fun LoginRoleScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-
+                    // owner button
+                    if (Role.Owner in roles) {
+                        RoleSelectionRectangleCard(
+                            title = "Campsite Owner",
+                            subtitle = "List campsites, manage availability & host lotteries.",
+                            icon = Icons.Outlined.Storefront,
+                            onClick = { onSelectRole(Role.Owner) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    // admin button
                     if (Role.Admin in roles) {
                         RoleSelectionRectangleCard(
                             title = "Admin",

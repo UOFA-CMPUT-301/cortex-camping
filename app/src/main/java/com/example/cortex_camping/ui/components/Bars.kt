@@ -41,11 +41,13 @@ import com.example.cortex_camping.ui.theme.CortexTheme
 import com.example.cortex_camping.viewmodel.Role
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -112,7 +114,11 @@ fun RoleSwitchPill(
             roles.forEach { role ->
                 val selected = currentRole == role
                 val label = if (role == Role.User) "Camper mode" else "Owner mode"
-                val icon = if (role == Role.User) Icons.Outlined.LocationOn else Icons.Outlined.AccountCircle
+                val icon = when (role) {
+                    Role.Owner -> Icons.Outlined.Storefront
+                    Role.User -> Icons.Outlined.Person
+                    Role.Admin -> Icons.Outlined.AdminPanelSettings
+                }
 
                 Surface(
                     onClick = { if (!selected) onSwitchRole(role) },
