@@ -84,6 +84,11 @@ import com.example.cortex_camping.ui.theme.CortexTheme
 import com.example.cortex_camping.viewmodel.CortexViewModel
 import com.example.cortex_camping.viewmodel.Role
 import kotlinx.coroutines.launch
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 
 object Routes {
     const val WELCOME = "welcome"
@@ -278,13 +283,21 @@ fun CortexApp(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             val userBar = showUserBar && vm.role != Role.Admin
-            Column {
-                if (vm.hasAdminProfile && vm.role != Role.Admin && (userBar || showOwnerBar)) {
-                    AdminModeBar(role = vm.role, onBackToAdmin = { enterAs(Role.Admin) })
-                }
-                when {
-                    userBar -> CortexBottomBar(selected = tabFor(route), onSelect = { nav.switchTab(it) })
-                    showOwnerBar -> OwnerBottomBar(selected = ownerTabFor(route), onSelect = { nav.switchOwnerTab(it) })
+            val shouldShowBar = (userBar || showOwnerBar) && route !in setOf(Routes.WELCOME, Routes.LOGIN_ROLE, Routes.REGISTER)
+
+            AnimatedVisibility(
+                visible = shouldShowBar,
+                enter = fadeIn() + slideInVertically { it },
+                exit = fadeOut() + slideOutVertically { it }
+            ) {
+                Column {
+                    if (vm.hasAdminProfile && vm.role != Role.Admin) {
+                        AdminModeBar(role = vm.role, onBackToAdmin = { enterAs(Role.Admin) })
+                    }
+                    when {
+                        userBar -> CortexBottomBar(selected = tabFor(route), onSelect = { nav.switchTab(it) })
+                        showOwnerBar -> OwnerBottomBar(selected = ownerTabFor(route), onSelect = { nav.switchOwnerTab(it) })
+                    }
                 }
             }
         },
