@@ -186,17 +186,18 @@ fun CortexBackTopBar(
     title: String,
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
+    containerColor: Color = CortexTheme.colors.surfaceBase,
+    contentColor: Color = CortexTheme.colors.textPrimary,
 ) {
-    val colors = CortexTheme.colors
     TopAppBar(
-        title = { Text(title, style = MaterialTheme.typography.titleLarge, color = colors.textPrimary) },
+        title = { Text(title, style = MaterialTheme.typography.titleLarge, color = contentColor) },
         navigationIcon = {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = colors.textPrimary)
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = contentColor)
             }
         },
         actions = actions,
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.surfaceBase),
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = containerColor),
     )
 }
 

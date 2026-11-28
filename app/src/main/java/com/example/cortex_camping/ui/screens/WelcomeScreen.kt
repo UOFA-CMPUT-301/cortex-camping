@@ -25,13 +25,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.cortex_camping.ui.components.CortexButton
 import com.example.cortex_camping.ui.components.CortexButtonStyle
-import com.example.cortex_camping.ui.theme.CortexPalette
 import com.example.cortex_camping.ui.theme.CortexTheme
-import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import com.example.cortex_camping.R
+import coil.compose.AsyncImage
 
 /**
  * Welcome screen presented to non-authenticated users.
@@ -48,8 +46,8 @@ fun WelcomeScreen(
         modifier = modifier.fillMaxSize(),
     ) {
         // 1. Background Image
-        Image(
-            painter = painterResource(id = R.drawable.bg_welcome),
+        AsyncImage(
+            model = R.drawable.bg_welcome,
             contentDescription = "Camping Background",
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
