@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.example.cortex_camping.model.Campsite
 import com.example.cortex_camping.model.Message
 import com.example.cortex_camping.model.Reservation
+import com.example.cortex_camping.ui.components.BackAction
 import com.example.cortex_camping.ui.components.CampsiteSummaryHeader
 import com.example.cortex_camping.ui.components.ChatBubble
 import com.example.cortex_camping.ui.components.CortexBackTopBar
@@ -84,7 +85,7 @@ fun OwnerChatScreen(
     status = reservation?.status?.label,
     messages = messages, userId = userId, otherLabel = guestName.substringBefore(" "),
     onSend = onSend,
-    topBar = { CortexCenteredTopBar(guestName) },
+    topBar = { CortexCenteredTopBar(guestName, navigationIcon = { BackAction(onBack) }) },
     headerExtra = { CortexButton("Back to reservations", onBack, style = CortexButtonStyle.OutlinedBrand) },
 )
 

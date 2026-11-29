@@ -44,6 +44,7 @@ import com.example.cortex_camping.model.upcoming
 import com.example.cortex_camping.model.Admin
 import com.example.cortex_camping.model.AdminRepository
 import com.example.cortex_camping.repository.CampsiteOwnerRepository
+import com.example.cortex_camping.model.CampsiteReview
 
 enum class Role(val label: String) { User("Camper"), Owner("Campsite owner"), Admin("Admin") }
 
@@ -121,7 +122,7 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
     fun openCheckIns(lottery: Lottery, campsite: Campsite): List<LocalDate> =
         lottery.availableCheckIns(
             takenDates(campsite),
-            campsite.availability.availableFrom,
+            maxOf(campsite.availability.availableFrom, LocalDate.now()),
             campsite.availability.availableUntil
         )
 
@@ -284,15 +285,20 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // saves the rating on the reservation and updates the campsite's average (US 01.13.01)
-    fun rate(reservation: Reservation, stars: Int, onResult: (String?) -> Unit = {}) {
-        val problem = CampsiteRating.problem(reservation, stars, LocalDate.now())
-        if (problem != null) {
-            onResult(problem)
-            return
-        }
-        reservationRepository.rate(reservation, stars, onResult)
+    fun rate(reservation: Reservation, stars: Int, review: String = "", onResult: (String?) -> Unit = {}) {
+        val current = reservationRepository.reservations.firstOrNull { it.bookingId == reservation.bookingId }
+        if (current == null) { onResult("We couldn't find that reservation."); return }
+        val problem = CampsiteRating.problem(current, stars, review, LocalDate.now(), deviceId)
+        if (problem != null) { onResult(problem); return }
+        reservationRepository.rate(current, deviceId, stars, review, onResult)
     }
 
+    // reviews shown on a campsite's page, newest stay first
+    fun reviewsFor(campsiteId: String): List<CampsiteReview> =
+        reservationRepository.reservations
+            .filter { it.campsiteId == campsiteId && it.rating != 0 }
+            .sortedByDescending { it.checkOut }
+            .map { CampsiteReview(it.bookingId, entrantName(it.userId), it.rating, it.review, it.checkOut) }
     // Lotteries (entrant)
 
     // lotteries the entrant has entered
@@ -304,21 +310,20 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
     private val lotteryRepository = LotteryRepository()
     private val messageRepository = MessageRepository()
 
-    // TODO: lotteries that include this campsite
+    // lotteries a winner could book this campsite through, cancelled ones left out
     fun lotteriesFor(campsiteId: String): List<Lottery> =
         lotteryRepository.lotteries.filter {
-            campsiteId in it.campsiteIds
+            campsiteId in it.campsiteIds && it.status != LotteryStatus.CANCELLED
         }
 
-    // add a lotto entry
+    // enters the lottery through its featured campsite, whichever campsite page the camper is on
     fun enterLottery(
         lottery: Lottery,
-        campsiteId: String,
         onResult: (String?) -> Unit = {}
     ) {
         lotteryRepository.enterLottery(
             lottery.id,
-            LotteryEntry(deviceId, campsiteId),
+            LotteryEntry(deviceId, lottery.entryCampsiteId),
             onResult
         )
     }
@@ -338,12 +343,11 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
     // joins a waitlist if there is room
     fun joinWaitlist(
         lottery: Lottery,
-        campsiteId: String,
         onResult: (String?) -> Unit = {}
     ) {
         lotteryRepository.joinWaitlist(
             lottery.id,
-            LotteryEntry(deviceId, campsiteId),
+            LotteryEntry(deviceId, lottery.entryCampsiteId),
             onResult
         )
     }
@@ -369,11 +373,105 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
     val myCampsites: List<Campsite>
         get() = campsiteRepository.campsites.filter { it.ownerId == deviceId }
 
-    // lotteries where ownerId == deviceId
+    // lotteries this owner created or was invited to and accepted
     val ownerLotteries: List<Lottery>
-        get() = lotteryRepository.lotteries.filter {
-            it.ownerId == deviceId
+        get() = lotteryRepository.lotteries.filter { it.isOwner(deviceId) }
+
+    // lotteries other owners invited this owner to that they haven't answered yet
+    val lotteryInvites: List<Lottery>
+        get() = lotteryRepository.lotteries.filter { it.isInvited(deviceId) && it.status != LotteryStatus.CANCELLED }
+
+    private fun campsiteIdsOf(ownerId: String): Set<String> =
+        campsiteRepository.campsites.filter { it.ownerId == ownerId }.map { it.campsiteId }.toSet()
+
+    // name of an owner from their profile, falling back to their email
+    fun lotteryOwnerName(id: String): String = ownerRepository.owners.firstOrNull { it.id == id }
+        ?.let { it.name.ifBlank { it.email } }
+        ?.takeIf { it.isNotBlank() }
+        ?: "Campsite owner"
+
+    private fun notifyOwner(recipientId: String, title: String, body: String) {
+        notificationRepository.send(
+            AppNotification(
+                recipientId = recipientId,
+                senderId = deviceId,
+                kind = NotificationKind.LOTTERY_UPDATED,
+                title = title,
+                body = body,
+                link = "View lotteries →",
+                target = NotificationTarget.OWNER_LOTTERIES,
+                forOwner = true
+            )
+        )
+    }
+
+    // the creator pulls out before the draw: the lottery is cancelled and everyone in it is told
+    fun cancelLottery(lottery: Lottery, onResult: (String?) -> Unit = {}) {
+        lotteryRepository.cancelLottery(lottery.id, deviceId) { error ->
+            if (error == null) {
+                (lottery.entries + lottery.waitlist).map { it.userId }.filter { it.isNotBlank() }.distinct().forEach { userId ->
+                    notificationRepository.send(
+                        AppNotification(
+                            recipientId = userId,
+                            senderId = deviceId,
+                            kind = NotificationKind.CANCELLED,
+                            title = "${lottery.name} was cancelled",
+                            body = "The campsite owner cancelled this lottery, so there won't be a draw.",
+                            link = "View lotteries →",
+                            campsiteId = lottery.entryCampsiteId,
+                            target = NotificationTarget.MY_LOTTERIES
+                        )
+                    )
+                }
+                (lottery.allOwnerIds + lottery.invitedOwnerIds).filter { it != deviceId }.distinct().forEach {
+                    notifyOwner(it, "${lottery.name} was cancelled", "${lotteryOwnerName(deviceId)} cancelled this shared lottery before the draw.")
+                }
+            }
+            onResult(error)
         }
+    }
+
+    // invites the owner registered with [email] to list their campsites in the lottery
+    fun inviteOwner(lottery: Lottery, email: String, onResult: (String?) -> Unit = {}) {
+        val invitee = ownerRepository.owners.firstOrNull { it.email.trim().equals(email.trim(), ignoreCase = true) }
+        if (email.isBlank() || invitee == null) {
+            onResult("No campsite owner is registered with that email.")
+            return
+        }
+        lotteryRepository.inviteOwner(lottery.id, deviceId, invitee.id) { error ->
+            if (error == null) {
+                notifyOwner(
+                    invitee.id,
+                    "Lottery invite",
+                    "${lotteryOwnerName(deviceId)} invited you to list your campsites in ${lottery.name}."
+                )
+            }
+            onResult(error)
+        }
+    }
+
+    fun respondToInvite(lottery: Lottery, accept: Boolean, onResult: (String?) -> Unit = {}) {
+        lotteryRepository.respondToInvite(lottery.id, deviceId, accept) { error ->
+            if (error == null) {
+                notifyOwner(
+                    lottery.ownerId,
+                    if (accept) "Lottery invite accepted" else "Lottery invite declined",
+                    "${lotteryOwnerName(deviceId)} ${if (accept) "accepted" else "declined"} your invite to ${lottery.name}."
+                )
+            }
+            onResult(error)
+        }
+    }
+
+    // sets which of this owner's campsites are listed in the lottery
+    fun setMyLotteryCampsites(lottery: Lottery, chosen: Set<String>, onResult: (String?) -> Unit = {}) {
+        lotteryRepository.setOwnerCampsites(lottery.id, deviceId, campsiteIdsOf(deviceId), chosen, onResult)
+    }
+
+    // the creator removes an owner or cancels their invite, or an owner leaves
+    fun removeLotteryOwner(lottery: Lottery, ownerId: String, onResult: (String?) -> Unit = {}) {
+        lotteryRepository.removeOwner(lottery.id, deviceId, ownerId, campsiteIdsOf(ownerId), onResult)
+    }
 
     fun hasOngoingLottery(campsite: Campsite): Boolean =
         lotteriesFor(campsite.campsiteId).any { it.status == LotteryStatus.ONGOING }
@@ -443,12 +541,32 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    // TODO: save the new status on the entrant's reservation and notify them
-    fun setReservationStatus(item: GuestReservation, status: ReservationStatus) {}
+    // rejects a guest's reservation and tells them why. A lottery win with stay dates left
+    // opens again so they can choose new dates
+    fun rejectReservation(item: GuestReservation, reason: String, onResult: (String?) -> Unit = {}) {
+        val reservation = item.reservation
+        reservationRepository.reject(reservation, deviceId, reason) { error, winReopened ->
+            if (error == null) {
+                notificationRepository.send(
+                    ReservationNotifications.rejected(
+                        reservation.copy(status = ReservationStatus.REJECTED, rejectionReason = reason.trim()),
+                        campsite(reservation.campsiteId)?.name ?: "your campsite",
+                        winReopened
+                    ).copy(senderId = deviceId)
+                )
+            }
+            onResult(error)
+        }
+    }
 
-    // create the lottery (blank id) or save the changes
+    // create the lottery (blank id) or save the changes. ownerId is whoever is saving, which
+    // the repository checks against the creator on an edit
     fun saveLottery(lottery: Lottery, onResult: (String?) -> Unit = {}) {
-        lotteryRepository.saveLottery(lottery.copy(ownerId = lottery.ownerId.ifBlank { deviceId }), onResult)
+        lotteryRepository.saveLottery(
+            lottery.copy(ownerId = deviceId),
+            campsiteIdsOf(deviceId),
+            onResult
+        )
     }
 
     // Send one in-app notification per waitlisted user.
@@ -484,11 +602,17 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
             .filter { it.recipientId == deviceId && !it.forOwner }
             .sortedByDescending { it.sentAt }
 
-    // TODO: notifications sent to this device as an owner (forOwner = true)
-    val ownerReceived: List<AppNotification> get() = emptyList()
+    // Notifications received in the owner role, newest first.
+    val ownerReceived: List<AppNotification>
+        get() = notificationRepository.notifications
+            .filter { it.recipientId == deviceId && it.forOwner }
+            .sortedByDescending { it.sentAt }
 
-    // TODO: notifications this owner sent
-    val ownerSent: List<AppNotification> get() = emptyList()
+    // Notifications this owner sent to entrants, including waitlist updates.
+    val ownerSent: List<AppNotification>
+        get() = notificationRepository.notifications
+            .filter { it.senderId == deviceId && !it.forOwner }
+            .sortedByDescending { it.sentAt }
 
     val unreadCount: Int get() = myNotifications.count { !it.read }
     val ownerUnreadCount: Int get() = ownerReceived.count { !it.read }
@@ -513,13 +637,37 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
     fun conversation(campsiteId: String, entrantId: String): List<Message> =
         messageRepository.conversation(campsiteId, entrantId)
 
-    // TODO: save the message and notify the other person
+    // Use the same notification path as owner waitlist updates after the message saves.
     fun sendMessage(campsiteId: String, entrantId: String, text: String) {
+        val site = campsite(campsiteId) ?: return
+        val senderId = deviceId
+        val body = text.trim()
+        if (body.isEmpty() || entrantId.isBlank() || senderId.isBlank()) return
+        if (senderId != entrantId && senderId != site.ownerId) return
+        val forOwner = if (entrantId == site.ownerId) role != Role.Owner else senderId == entrantId
+        val recipientId = if (forOwner) site.ownerId else entrantId
+        if (recipientId.isBlank()) return
+        val senderName = if (forOwner) entrantName(senderId) else lotteryOwnerName(senderId)
         messageRepository.sendMessage(
             campsiteId = campsiteId,
             entrantId = entrantId,
-            senderId = deviceId,
-            text = text
+            senderId = senderId,
+            text = body,
+            onSent = {
+                notificationRepository.send(
+                    AppNotification(
+                        recipientId = recipientId,
+                        senderId = senderId,
+                        kind = NotificationKind.MESSAGE,
+                        title = "New message from $senderName",
+                        body = body,
+                        link = "Open chat →",
+                        campsiteId = campsiteId,
+                        target = NotificationTarget.CHAT,
+                        forOwner = forOwner
+                    )
+                )
+            }
         )
     }
 
