@@ -1,6 +1,21 @@
 package com.example.cortex_camping.ui.components
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -54,27 +69,67 @@ fun CortexContentDialog(
     title: String,
     onDismiss: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
+    // pinned between the scrolling content and the actions, so it is always on screen
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val colors = CortexTheme.colors
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = true)) {
         Column(
             Modifier
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.extraLarge)
-                .background(CortexTheme.colors.surfaceHigh)
+                .background(colors.surfaceHigh)
                 .padding(24.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, color = CortexTheme.colors.textPrimary)
-            Column(
-                Modifier
-                    .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = 4.dp),
-                content = content,
-            )
+            Text(title, style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
+            Box(Modifier.weight(1f, fill = false)) {
+                Column(
+                    Modifier
+                        .verticalScroll(scroll)
+                        .padding(top = 4.dp),
+                    content = content,
+                )
+                // fades out the cut-off content and offers a tap to scroll when more is below
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = scroll.canScrollForward,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .background(Brush.verticalGradient(listOf(Color.Transparent, colors.surfaceHigh))),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        Row(
+                            Modifier
+                                .clip(CircleShape)
+                                .background(colors.surfaceBase)
+                                .border(1.dp, colors.borderSubtle, CircleShape)
+                                .clickable(onClickLabel = "Scroll down") {
+                                    scope.launch { scroll.animateScrollTo(scroll.maxValue) }
+                                }
+                                .padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text("More below", style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
+                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+            if (footer != null) {
+                Column(Modifier.fillMaxWidth().padding(top = 12.dp), content = footer)
+            }
             Row(
-                Modifier.fillMaxWidth().padding(top = 24.dp),
+                Modifier.fillMaxWidth().padding(top = if (footer != null) 12.dp else 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 content = actions,

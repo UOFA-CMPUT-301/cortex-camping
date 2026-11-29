@@ -100,7 +100,7 @@ fun CampsiteFormScreen(
     var capacity by rememberSaveable { mutableStateOf(existing?.maxOccupancy?.toString() ?: "6") }
     var price by rememberSaveable { mutableStateOf(existing?.price?.let { "%.2f".format(it) } ?: "") }
     var tags by rememberSaveable { mutableStateOf(existing?.tag?.joinToString(", ") ?: "") }
-    var rulesUrl by rememberSaveable { mutableStateOf(existing?.rulesUrl ?: "") }
+    var rules by rememberSaveable { mutableStateOf(existing?.rules ?: "") }
     // only the picked Uri is saveable: the stored image comes from the campsite itself
     var pickedImage by rememberSaveable { mutableStateOf<String?>(null) }
     val imageUrl = pickedImage ?: existing?.imageUrl
@@ -133,7 +133,7 @@ fun CampsiteFormScreen(
                     maxOccupancy = capacity.filter(Char::isDigit).toIntOrNull()?.coerceAtLeast(1) ?: 1,
                     price = priceValue ?: 0.0,
                     tag = tags.split(",").map { it.trim() }.filter { it.isNotEmpty() },
-                    rulesUrl = rulesUrl.trim(),
+                    rules = rules.trim(),
                     imageUrl = imageUrl,
                     availability = AvailabilitySchedule(availableFrom, availableUntil, blocked),
                 ),
@@ -158,7 +158,8 @@ fun CampsiteFormScreen(
             CortexTextField(price, { price = it }, "Price per night (CAD)", Modifier.weight(1f), keyboardType = KeyboardType.Decimal, placeholder = "0.00")
         }
         CortexTextField(tags, { tags = it }, "Tags", placeholder = "Separate tags with commas")
-        CortexTextField(rulesUrl, { rulesUrl = it }, "Rules & guidelines URL", keyboardType = KeyboardType.Uri, placeholder = "https://")
+        CortexTextField(rules, { rules = it }, "Rules & guidelines", singleLine = false,
+            placeholder = "Quiet hours, check-in/out times, pets,\ncancellation policy...", modifier = Modifier.height(120.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DateField("Available from", availableFrom, { availableFrom = it }, Modifier.weight(1f))
             DateField("Available until", availableUntil, { availableUntil = it }, Modifier.weight(1f))

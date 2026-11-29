@@ -77,7 +77,7 @@ class CampsiteRepository {
             "rating" to campsite.rating,
             "ratingCount" to campsite.ratingCount,
             "location" to campsite.location,
-            "rulesUrl" to campsite.rulesUrl
+            "rules" to campsite.rules
         )
     }
 
@@ -103,7 +103,7 @@ class CampsiteRepository {
             rating = (data["rating"] as? Number)?.toDouble() ?: 0.0,
             ratingCount = (data["ratingCount"] as? Number)?.toInt() ?: 0,
             location = data["location"] as? String ?: "",
-            rulesUrl = data["rulesUrl"] as? String ?: ""
+            rules = data["rules"] as? String ?: ""
         )
     }
 
