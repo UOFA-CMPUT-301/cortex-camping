@@ -14,6 +14,9 @@ interface TrailClipRepository {
     fun fetch(clipId: String, onResult: (TrailClip?) -> Unit)
     fun post(clip: TrailClip, onResult: (String?) -> Unit = {})
     fun recordShare(clipId: String)
+    fun delete(clipId: String, onResult: (String?) -> Unit = {})
+    fun update(clipId: String, caption: String, tags: List<String>, onResult: (String?) -> Unit = {})
+    fun clipsBy(authorId: String): List<TrailClip>
     fun close()
 }
 
@@ -21,6 +24,10 @@ class FirestoreTrailClipRepository(private val feedSize: Long = DEFAULT_FEED_SIZ
     private val clipsRef = Firebase.firestore.collection(COLLECTION)
     private val _clips = mutableStateListOf<TrailClip>()
     private var registration: ListenerRegistration? = null
+
+    private val _authorClips = mutableStateListOf<TrailClip>()
+
+    private var authorRegistration: ListenerRegistration? = null
 
     override val clips: List<TrailClip>
         get() {
@@ -65,9 +72,51 @@ class FirestoreTrailClipRepository(private val feedSize: Long = DEFAULT_FEED_SIZ
         clipsRef.document(clipId).update("shareCount", FieldValue.increment(1))
     }
 
+    // Deletes a clip, then its comments and likes.
+    override fun delete(clipId: String, onResult: (String?) -> Unit) {
+        if (clipId.isBlank()) return onResult("Couldn't find that clip.")
+        clipsRef.document(clipId).delete()
+            .addOnSuccessListener {
+                // the clip is gone, so also clear out the comments and likes that pointed at it
+                listOf(FirestoreTrailCommentRepository.COLLECTION, FirestoreTrailLikeRepository.COLLECTION).forEach { collection ->
+                    Firebase.firestore.collection(collection).whereEqualTo("clipId", clipId).get()
+                        .addOnSuccessListener { snapshot -> snapshot.documents.forEach { it.reference.delete() } }
+                }
+                onResult(null)
+            }
+            .addOnFailureListener { onResult(it.message ?: "Couldn't delete the clip.") }
+    }
+
+    // Saves a new caption and tags on a clip.
+    override fun update(clipId: String, caption: String, tags: List<String>, onResult: (String?) -> Unit) {
+        val trimmed = caption.trim()
+        TrailClip.captionProblem(trimmed)?.let { return onResult(it) }
+        if (clipId.isBlank()) return onResult("Couldn't find that clip.")
+        clipsRef.document(clipId).update(mapOf("caption" to trimmed, "tags" to tags))
+            .addOnSuccessListener { onResult(null) }
+            .addOnFailureListener { onResult(it.message ?: "Couldn't save your changes.") }
+    }
+
+    /**
+     * The clips one person has posted, newest first. Starts listening the first time
+     * it's read, the same way [clips] does.
+    */
+    override fun clipsBy(authorId: String): List<TrailClip> {
+        if (authorRegistration == null) {
+            authorRegistration = clipsRef.whereEqualTo("authorId", authorId)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null || snapshot == null) return@addSnapshotListener
+                    _authorClips.clear()
+                    _authorClips += snapshot.documents.mapNotNull(::toClip).sortedByDescending { it.postedAt }
+                }
+        }
+        return _authorClips
+    }
     override fun close() {
         registration?.remove()
         registration = null
+        authorRegistration?.remove()
+        authorRegistration = null
     }
 
     private fun toMap(clip: TrailClip): Map<String, Any?> = mapOf(

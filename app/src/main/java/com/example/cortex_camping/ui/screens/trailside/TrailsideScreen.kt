@@ -68,7 +68,9 @@ import com.example.cortex_camping.ui.components.formatRelativeTime
 import com.example.cortex_camping.ui.theme.CortexTheme
 import com.example.cortex_camping.viewmodel.TrailsideViewModel
 import kotlinx.coroutines.launch
-
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Delete
+import com.example.cortex_camping.ui.components.CortexConfirmDialog
 data class TrailClipActions(
     val onViewed: (TrailClip) -> Unit,
     val onWatchedThrough: (TrailClip) -> Unit,
@@ -86,6 +88,7 @@ fun TrailsideRoute(
     authorName: (String) -> String,
     onOpenCampsite: (campsiteId: String) -> Unit,
     onPost: () -> Unit,
+    onMyClips: () -> Unit = {},
     onMessage: (String) -> Unit,
     vm: TrailsideViewModel = viewModel(factory = TrailsideViewModel.factory(userId)),
 ) {
@@ -103,6 +106,7 @@ fun TrailsideRoute(
         authorName = authorName,
         playbackPaused = commentsFor != null,
         onPost = onPost,
+        onMyClips = onMyClips,
         onRefresh = vm::refreshFeed,
         actions = TrailClipActions(
             onViewed = vm::onClipViewed,
@@ -133,6 +137,8 @@ fun TrailsideRoute(
             onPost = { text, onDone ->
                 vm.postComment(clip, text) { error -> error?.let(onMessage); onDone(error == null) }
             },
+            canDelete = vm::canDelete,
+            onDelete = { comment -> vm.deleteComment(clip, comment) { error -> onMessage(error ?: "Comment deleted") } },
             onDismiss = { commentsFor = null },
         )
     }
@@ -146,6 +152,7 @@ fun TrailsideFeed(
     authorName: (String) -> String,
     playbackPaused: Boolean,
     onPost: () -> Unit,
+    onMyClips: () -> Unit = {},
     onRefresh: () -> Unit,
     actions: TrailClipActions,
     modifier: Modifier = Modifier,
@@ -190,13 +197,14 @@ fun TrailsideFeed(
                 scope.launch { pager.scrollToPage(0) }
             },
             onPost = onPost,
+            onMyClips = onMyClips,
             modifier = Modifier.align(Alignment.TopCenter),
         )
     }
 }
 
 @Composable
-private fun FeedTopBar(onRefresh: () -> Unit, onPost: () -> Unit, modifier: Modifier = Modifier) {
+private fun FeedTopBar(onRefresh: () -> Unit, onPost: () -> Unit, onMyClips: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()
@@ -213,6 +221,7 @@ private fun FeedTopBar(onRefresh: () -> Unit, onPost: () -> Unit, modifier: Modi
             modifier = Modifier.padding(start = 8.dp).weight(1f),
         )
         IconButton(onClick = onRefresh) { Icon(Icons.Outlined.Refresh, contentDescription = "Refresh feed", tint = Color.White) }
+        IconButton(onClick = onMyClips) { Icon(Icons.Outlined.AccountCircle, contentDescription = "My clips", tint = Color.White) }
         IconButton(onClick = onPost) { Icon(Icons.Outlined.AddCircleOutline, contentDescription = "Post a clip", tint = Color.White) }
     }
 }
@@ -353,10 +362,13 @@ fun TrailCommentsSheet(
     comments: List<TrailComment>,
     authorName: (String) -> String,
     onPost: (text: String, onDone: (Boolean) -> Unit) -> Unit,
+    canDelete: (TrailComment) -> Boolean = { false },
+    onDelete: (TrailComment) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     var posting by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<TrailComment?>(null) }
     val colors = CortexTheme.colors
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surfaceBase) {
@@ -373,10 +385,16 @@ fun TrailCommentsSheet(
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp).padding(vertical = 8.dp)) {
                     items(comments, key = { it.id }) { comment ->
                         Column(Modifier.padding(vertical = 6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(authorName(comment.authorId), style = MaterialTheme.typography.labelLarge, color = colors.textPrimary)
                                 Spacer(Modifier.width(8.dp))
                                 Text(formatRelativeTime(comment.postedAt), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                if (canDelete(comment)) {
+                                    Spacer(Modifier.weight(1f))
+                                    IconButton(onClick = { pendingDelete = comment }, modifier = Modifier.size(32.dp)) {
+                                        Icon(Icons.Outlined.Delete, contentDescription = "Delete comment", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                                    }
+                                }
                             }
                             Text(comment.text, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                         }
@@ -402,5 +420,15 @@ fun TrailCommentsSheet(
                 ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Post comment") }
             }
         }
+    }
+    pendingDelete?.let { comment ->
+        CortexConfirmDialog(
+            title = "Delete comment?",
+            text = "Your comment will be removed. This cannot be undone.",
+            confirmLabel = "Delete",
+            destructive = true,
+            onConfirm = { onDelete(comment); pendingDelete = null },
+            onDismiss = { pendingDelete = null },
+        )
     }
 }

@@ -99,6 +99,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import com.example.cortex_camping.ui.screens.trailside.MyClipsRoute
 
 object Routes {
     const val WELCOME = "welcome"
@@ -117,6 +118,8 @@ object Routes {
     const val CAMPSITE_REVIEWS = "campsite/{id}/reviews"
     const val TRAILSIDE = "trailside?${TrailShareLink.CLIP_ARG}={${TrailShareLink.CLIP_ARG}}"
     const val TRAILSIDE_POST = "trailside/post"
+
+    const val TRAILSIDE_MINE = "trailside/mine"
 
     const val OWNER_CAMPSITES = "owner/campsites"
     const val OWNER_CAMPSITE_FORM = "owner/campsite?id={id}"
@@ -474,6 +477,7 @@ fun CortexApp(
                     authorName = vm::trailAuthorName,
                     onOpenCampsite = { nav.navigate(Routes.campsite(it)) },
                     onPost = { nav.navigate(Routes.TRAILSIDE_POST) },
+                    onMyClips = { nav.navigate(Routes.TRAILSIDE_MINE) },
                     onMessage = ::toast,
                 )
             }
@@ -482,6 +486,15 @@ fun CortexApp(
                     userId = vm.deviceId,
                     campsites = vm.campsites,
                     onPosted = { nav.popBackStack() },
+                    onBack = { nav.popBackStack() },
+                    onMessage = ::toast,
+                )
+            }
+            composable(Routes.TRAILSIDE_MINE) {
+                MyClipsRoute(
+                    userId = vm.deviceId,
+                    authorName = vm.trailAuthorName(vm.deviceId),
+                    onPost = { nav.navigate(Routes.TRAILSIDE_POST) },
                     onBack = { nav.popBackStack() },
                     onMessage = ::toast,
                 )
