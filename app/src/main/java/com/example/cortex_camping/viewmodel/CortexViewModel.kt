@@ -602,11 +602,17 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
             .filter { it.recipientId == deviceId && !it.forOwner }
             .sortedByDescending { it.sentAt }
 
-    // TODO: notifications sent to this device as an owner (forOwner = true)
-    val ownerReceived: List<AppNotification> get() = emptyList()
+    // Notifications received in the owner role, newest first.
+    val ownerReceived: List<AppNotification>
+        get() = notificationRepository.notifications
+            .filter { it.recipientId == deviceId && it.forOwner }
+            .sortedByDescending { it.sentAt }
 
-    // TODO: notifications this owner sent
-    val ownerSent: List<AppNotification> get() = emptyList()
+    // Notifications this owner sent to entrants, including waitlist updates.
+    val ownerSent: List<AppNotification>
+        get() = notificationRepository.notifications
+            .filter { it.senderId == deviceId && !it.forOwner }
+            .sortedByDescending { it.sentAt }
 
     val unreadCount: Int get() = myNotifications.count { !it.read }
     val ownerUnreadCount: Int get() = ownerReceived.count { !it.read }
@@ -631,13 +637,37 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
     fun conversation(campsiteId: String, entrantId: String): List<Message> =
         messageRepository.conversation(campsiteId, entrantId)
 
-    // TODO: save the message and notify the other person
+    // Use the same notification path as owner waitlist updates after the message saves.
     fun sendMessage(campsiteId: String, entrantId: String, text: String) {
+        val site = campsite(campsiteId) ?: return
+        val senderId = deviceId
+        val body = text.trim()
+        if (body.isEmpty() || entrantId.isBlank() || senderId.isBlank()) return
+        if (senderId != entrantId && senderId != site.ownerId) return
+        val forOwner = if (entrantId == site.ownerId) role != Role.Owner else senderId == entrantId
+        val recipientId = if (forOwner) site.ownerId else entrantId
+        if (recipientId.isBlank()) return
+        val senderName = if (forOwner) entrantName(senderId) else lotteryOwnerName(senderId)
         messageRepository.sendMessage(
             campsiteId = campsiteId,
             entrantId = entrantId,
-            senderId = deviceId,
-            text = text
+            senderId = senderId,
+            text = body,
+            onSent = {
+                notificationRepository.send(
+                    AppNotification(
+                        recipientId = recipientId,
+                        senderId = senderId,
+                        kind = NotificationKind.MESSAGE,
+                        title = "New message from $senderName",
+                        body = body,
+                        link = "Open chat →",
+                        campsiteId = campsiteId,
+                        target = NotificationTarget.CHAT,
+                        forOwner = forOwner
+                    )
+                )
+            }
         )
     }
 

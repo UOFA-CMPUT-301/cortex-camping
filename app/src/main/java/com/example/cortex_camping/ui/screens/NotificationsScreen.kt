@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -40,7 +41,11 @@ fun NotificationsScreen(
     onNotificationClick: (AppNotification) -> Unit,
     contentPadding: PaddingValues = PaddingValues(),
 ) {
-    val unread = notifications.count { !it.read }
+    val unreadIds = notifications.filterNot { it.read }.map { it.id }
+    LaunchedEffect(unreadIds) {
+        if (unreadIds.isNotEmpty()) onMarkAllRead()
+    }
+    val unread = unreadIds.size
     NotificationFeedScreen(
         notifications = notifications, onBack = onBack,
         summary = "$unread unread · ${notifications.size} updates", showDot = unread > 0,

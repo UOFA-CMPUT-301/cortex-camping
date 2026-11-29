@@ -27,6 +27,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -630,7 +631,11 @@ fun OwnerNotificationsScreen(
     initialTab: Int = 0,
 ) {
     var tab by rememberSaveable { mutableStateOf(initialTab) }
-    val unread = received.count { !it.read }
+    val unreadIds = received.filterNot { it.read }.map { it.id }
+    LaunchedEffect(tab, unreadIds) {
+        if (tab == 0 && unreadIds.isNotEmpty()) onMarkAllRead()
+    }
+    val unread = unreadIds.size
     NotificationFeedScreen(
         notifications = if (tab == 0) received else sent,
         onBack = onBack,

@@ -252,11 +252,17 @@ fun CortexApp(
 
     // goes where a notification's link points, from a feed or from a push
     fun openNotification(n: AppNotification, asOwner: Boolean = n.forOwner) {
-        vm.markRead(listOf(n))
+        // Opening a sent item must preserve the recipient's unread state,
+        // including when owner and entrant profiles share the same device.
+        if (n.recipientId == vm.deviceId && n.forOwner == asOwner) {
+            vm.markRead(listOf(n))
+        }
         if (asOwner) {
             when (n.target) {
-                NotificationTarget.CHAT ->
-                    if (n.senderId.isNotBlank()) nav.navigate(Routes.ownerChat(n.campsiteId, n.senderId))
+                NotificationTarget.CHAT -> {
+                    val entrantId = if (n.forOwner) n.senderId else n.recipientId
+                    if (entrantId.isNotBlank()) nav.navigate(Routes.ownerChat(n.campsiteId, entrantId))
+                }
                 NotificationTarget.OWNER_RESERVATIONS -> nav.switchOwnerTab(OwnerTab.Reservations)
                 NotificationTarget.OWNER_LOTTERIES -> nav.switchOwnerTab(OwnerTab.Lotteries)
                 else -> nav.switchOwnerTab(OwnerTab.Campsites)
