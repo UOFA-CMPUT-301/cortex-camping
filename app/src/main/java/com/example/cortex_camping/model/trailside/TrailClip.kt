@@ -34,6 +34,9 @@ data class TrailClip(
             else -> null
         }
 
+        fun captionProblem(caption: String): String? =
+            if (caption.trim().length > MAX_CAPTION_LENGTH) "Captions can be up to $MAX_CAPTION_LENGTH characters." else null
+
         fun parseTags(input: String): List<String> =
             input.split(',', '#', ' ')
                 .map { it.trim().lowercase() }
