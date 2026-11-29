@@ -13,6 +13,7 @@ interface TrailCommentRepository {
     fun watch(clipId: String)
     fun stopWatching(clipId: String)
     fun add(clipId: String, authorId: String, text: String, onResult: (String?) -> Unit = {})
+    fun delete(clipId: String, commentId: String, onResult: (String?) -> Unit = {})
     fun close()
 }
 
@@ -57,6 +58,16 @@ class FirestoreTrailCommentRepository : TrailCommentRepository {
             .commit()
             .addOnSuccessListener { onResult(null) }
             .addOnFailureListener { onResult(it.message ?: "Couldn't post the comment.") }
+    }
+
+    override fun delete(clipId: String, commentId: String, onResult: (String?) -> Unit) {
+        if (clipId.isBlank() || commentId.isBlank()) return onResult("Couldn't find that comment.")
+        db.batch()
+            .delete(commentsRef.document(commentId))
+            .update(clipsRef.document(clipId), "commentCount", FieldValue.increment(-1))
+            .commit()
+            .addOnSuccessListener { onResult(null) }
+            .addOnFailureListener { onResult(it.message ?: "Couldn't delete the comment.") }
     }
 
     override fun close() {
