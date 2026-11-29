@@ -17,7 +17,7 @@ interface TrailClipRepository {
     fun close()
 }
 
-class FirestoreTrailClipRepository(private val feedSize: Long = 200) : TrailClipRepository {
+class FirestoreTrailClipRepository(private val feedSize: Long = DEFAULT_FEED_SIZE) : TrailClipRepository {
     private val clipsRef = Firebase.firestore.collection(COLLECTION)
     private val _clips = mutableStateListOf<TrailClip>()
     private var registration: ListenerRegistration? = null
@@ -85,26 +85,37 @@ class FirestoreTrailClipRepository(private val feedSize: Long = 200) : TrailClip
         "aspectRatio" to clip.aspectRatio,
     )
 
-    private fun toClip(document: DocumentSnapshot): TrailClip? {
-        val data = document.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return null
-        val videoUrl = data["videoUrl"] as? String ?: return null
-        return TrailClip(
-            id = document.id,
-            authorId = data["authorId"] as? String ?: "",
-            campsiteId = data["campsiteId"] as? String ?: "",
-            videoUrl = videoUrl,
-            thumbnailUrl = data["thumbnailUrl"] as? String,
-            caption = data["caption"] as? String ?: "",
-            tags = data["tags"].toStringList(),
-            postedAt = data["postedAt"].toLocalDateTime() ?: return null,
-            likeCount = data["likeCount"].toCount(),
-            commentCount = data["commentCount"].toCount(),
-            shareCount = data["shareCount"].toCount(),
-            aspectRatio = (data["aspectRatio"] as? Number)?.toFloat() ?: 0f,
-        )
-    }
-
     companion object {
         const val COLLECTION = "trailClips"
+        private const val DEFAULT_FEED_SIZE = 200L
+
+        /** A single read of the same clips the feed listens to, without keeping a listener open. */
+        fun fetchFeedOnce(feedSize: Long = DEFAULT_FEED_SIZE, onResult: (List<TrailClip>) -> Unit) {
+            Firebase.firestore.collection(COLLECTION)
+                .orderBy("postedAt", Query.Direction.DESCENDING)
+                .limit(feedSize)
+                .get()
+                .addOnSuccessListener { snapshot -> onResult(snapshot.documents.mapNotNull(::toClip)) }
+                .addOnFailureListener { onResult(emptyList()) }
+        }
+
+        private fun toClip(document: DocumentSnapshot): TrailClip? {
+            val data = document.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return null
+            val videoUrl = data["videoUrl"] as? String ?: return null
+            return TrailClip(
+                id = document.id,
+                authorId = data["authorId"] as? String ?: "",
+                campsiteId = data["campsiteId"] as? String ?: "",
+                videoUrl = videoUrl,
+                thumbnailUrl = data["thumbnailUrl"] as? String,
+                caption = data["caption"] as? String ?: "",
+                tags = data["tags"].toStringList(),
+                postedAt = data["postedAt"].toLocalDateTime() ?: return null,
+                likeCount = data["likeCount"].toCount(),
+                commentCount = data["commentCount"].toCount(),
+                shareCount = data["shareCount"].toCount(),
+                aspectRatio = (data["aspectRatio"] as? Number)?.toFloat() ?: 0f,
+            )
+        }
     }
 }

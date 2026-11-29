@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,6 +63,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.cortex_camping.model.trailside.TrailClip
 import com.example.cortex_camping.model.trailside.TrailComment
 import com.example.cortex_camping.playback.TrailPlaybackController
+import com.example.cortex_camping.playback.TrailVideoPreloader
 import com.example.cortex_camping.ui.components.formatRelativeTime
 import com.example.cortex_camping.ui.theme.CortexTheme
 import com.example.cortex_camping.viewmodel.TrailsideViewModel
@@ -156,6 +158,15 @@ fun TrailsideFeed(
         clips.getOrNull(pager.settledPage)?.let(actions.onViewed)
     }
 
+    // Start the next clip as soon as the finger lifts and the pager is heading for it,
+    // instead of waiting for the settle animation to finish.
+    val dragging by pager.interactionSource.collectIsDraggedAsState()
+    val playingPage = if (pager.isScrollInProgress && !dragging) pager.targetPage else pager.settledPage
+
+    LaunchedEffect(playingPage, clips) {
+        controller.preload(TrailVideoPreloader.upcoming(clips, playingPage))
+    }
+
     Box(modifier.fillMaxSize().background(Color.Black)) {
         if (clips.isEmpty()) {
             EmptyFeed(onPost, Modifier.align(Alignment.Center))
@@ -164,7 +175,7 @@ fun TrailsideFeed(
                 val clip = clips[page]
                 TrailClipPage(
                     clip = clip,
-                    active = page == pager.settledPage && !playbackPaused,
+                    active = page == playingPage && !playbackPaused,
                     liked = isLiked(clip),
                     campsiteName = campsiteName(clip.campsiteId),
                     authorName = authorName(clip.authorId),
