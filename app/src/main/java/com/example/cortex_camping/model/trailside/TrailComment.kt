@@ -9,6 +9,8 @@ data class TrailComment(
     val text: String = "",
     val postedAt: LocalDateTime = LocalDateTime.now(),
 ) {
+
+    fun isAuthor(userId: String): Boolean = userId.isNotBlank() && authorId == userId
     companion object {
         const val MAX_LENGTH = 500
 
