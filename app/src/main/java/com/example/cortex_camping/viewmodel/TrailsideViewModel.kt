@@ -107,7 +107,12 @@ class TrailsideViewModel(
             onResult(error)
         }
     }
+    fun canDelete(comment: TrailComment): Boolean = comment.isAuthor(userId)
 
+    fun deleteComment(clip: TrailClip, comment: TrailComment, onResult: (String?) -> Unit = {}) {
+        if (!canDelete(comment)) return onResult("You can only delete your own comments.")
+        commentRepository.delete(clip.id, comment.id, onResult)
+    }
     fun share(clip: TrailClip): String {
         clipRepository.recordShare(clip.id)
         record(clip, InteractionType.SHARE)
