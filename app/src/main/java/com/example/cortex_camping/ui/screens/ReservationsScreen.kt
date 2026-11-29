@@ -60,7 +60,7 @@ fun ReservationsScreen(
     var pendingCancel by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingDecline by rememberSaveable { mutableStateOf<String?>(null) }
     var reviewing by rememberSaveable { mutableStateOf<String?>(null) }
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     val count = if (tab == 0) upcoming.size + offers.size else past.size
 
     Scaffold(

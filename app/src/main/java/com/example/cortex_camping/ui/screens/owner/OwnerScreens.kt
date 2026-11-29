@@ -59,7 +59,7 @@ import com.example.cortex_camping.ui.components.CortexContentDialog
 import com.example.cortex_camping.ui.components.CortexTextField
 import com.example.cortex_camping.ui.components.MultiSelectDialog
 import com.example.cortex_camping.ui.components.CortexDivider
-import com.example.cortex_camping.ui.components.CortexMediumTopBar
+import com.example.cortex_camping.ui.components.CortexCenteredTopBar
 import com.example.cortex_camping.ui.components.CortexSegmentedToggle
 import com.example.cortex_camping.ui.components.CampsitePhoto
 import com.example.cortex_camping.ui.components.GroupedSurface
@@ -94,23 +94,16 @@ private fun OwnerTabScaffold(
     unread: Int,
     content: LazyListContent,
 ) {
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            CortexMediumTopBar(
+            CortexCenteredTopBar(
                 title,
                 navigationIcon = {
                     RoleSwitchPill(currentRole = currentRole, onSwitchRole = onRoleSwitch)
                 },
                 actions = {
-                    IconButton(onClick = onProfileClick) {
-                        Icon(
-                            Icons.Outlined.AccountCircle,
-                            contentDescription = "Profile and settings",
-                            tint = CortexTheme.colors.textPrimary
-                        )
-                    }
                     BellAction(onNotifications, unread)
                 },
                 scrollBehavior = scroll,

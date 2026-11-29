@@ -86,6 +86,11 @@ import com.example.cortex_camping.ui.theme.CortexTheme
 import com.example.cortex_camping.viewmodel.CortexViewModel
 import com.example.cortex_camping.viewmodel.Role
 import kotlinx.coroutines.launch
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 
@@ -300,13 +305,21 @@ fun CortexApp(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             val userBar = showUserBar && vm.role != Role.Admin
-            Column {
-                if (vm.hasAdminProfile && vm.role != Role.Admin && (userBar || showOwnerBar)) {
-                    AdminModeBar(role = vm.role, onBackToAdmin = { enterAs(Role.Admin) })
-                }
-                when {
-                    userBar -> CortexBottomBar(selected = tabFor(route), onSelect = { nav.switchTab(it) })
-                    showOwnerBar -> OwnerBottomBar(selected = ownerTabFor(route), onSelect = { nav.switchOwnerTab(it) })
+            val shouldShowBar = (userBar || showOwnerBar) && route !in setOf(Routes.WELCOME, Routes.LOGIN_ROLE, Routes.REGISTER)
+
+            AnimatedVisibility(
+                visible = shouldShowBar,
+                enter = fadeIn() + slideInVertically { it },
+                exit = fadeOut() + slideOutVertically { it }
+            ) {
+                Column {
+                    if (vm.hasAdminProfile && vm.role != Role.Admin) {
+                        AdminModeBar(role = vm.role, onBackToAdmin = { enterAs(Role.Admin) })
+                    }
+                    when {
+                        userBar -> CortexBottomBar(selected = tabFor(route), onSelect = { nav.switchTab(it) })
+                        showOwnerBar -> OwnerBottomBar(selected = ownerTabFor(route), onSelect = { nav.switchOwnerTab(it) })
+                    }
                 }
             }
         },
@@ -318,13 +331,18 @@ fun CortexApp(
             modifier = Modifier.padding(bottom = inner.calculateBottomPadding()),
         ) {
             composable(Routes.WELCOME) {
+                val accounts = mutableListOf<String>()
+                if (vm.owner != null) accounts.add("Campsite Owner")
+                if (vm.entrant != null) accounts.add("Camper")
+                val accountText = if (accounts.isNotEmpty()) {
+                    "Accounts on device: ${accounts.joinToString(", ")}"
+                } else {"None"}
                 WelcomeScreen(
                     hasAccount = vm.canLogIn,
+                    accountDescription = accountText,
                     onRegisterClick = { nav.navigate(Routes.REGISTER) },
                     onLoginClick = {
-                        nav.navigate(Routes.LOGIN_ROLE) {
-                            popUpTo(Routes.WELCOME) { inclusive = true }
-                        }
+                        nav.navigate(Routes.LOGIN_ROLE)
                     }
                 )
             }
