@@ -68,7 +68,7 @@ import com.example.cortex_camping.ui.components.formatRelativeTime
 import com.example.cortex_camping.ui.theme.CortexTheme
 import com.example.cortex_camping.viewmodel.TrailsideViewModel
 import kotlinx.coroutines.launch
-
+import androidx.compose.material.icons.outlined.AccountCircle
 data class TrailClipActions(
     val onViewed: (TrailClip) -> Unit,
     val onWatchedThrough: (TrailClip) -> Unit,
@@ -86,6 +86,7 @@ fun TrailsideRoute(
     authorName: (String) -> String,
     onOpenCampsite: (campsiteId: String) -> Unit,
     onPost: () -> Unit,
+    onMyClips: () -> Unit = {},
     onMessage: (String) -> Unit,
     vm: TrailsideViewModel = viewModel(factory = TrailsideViewModel.factory(userId)),
 ) {
@@ -103,6 +104,7 @@ fun TrailsideRoute(
         authorName = authorName,
         playbackPaused = commentsFor != null,
         onPost = onPost,
+        onMyClips = onMyClips,
         onRefresh = vm::refreshFeed,
         actions = TrailClipActions(
             onViewed = vm::onClipViewed,
@@ -146,6 +148,7 @@ fun TrailsideFeed(
     authorName: (String) -> String,
     playbackPaused: Boolean,
     onPost: () -> Unit,
+    onMyClips: () -> Unit = {},
     onRefresh: () -> Unit,
     actions: TrailClipActions,
     modifier: Modifier = Modifier,
@@ -190,13 +193,14 @@ fun TrailsideFeed(
                 scope.launch { pager.scrollToPage(0) }
             },
             onPost = onPost,
+            onMyClips = onMyClips,
             modifier = Modifier.align(Alignment.TopCenter),
         )
     }
 }
 
 @Composable
-private fun FeedTopBar(onRefresh: () -> Unit, onPost: () -> Unit, modifier: Modifier = Modifier) {
+private fun FeedTopBar(onRefresh: () -> Unit, onPost: () -> Unit, onMyClips: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
             .fillMaxWidth()
@@ -213,6 +217,7 @@ private fun FeedTopBar(onRefresh: () -> Unit, onPost: () -> Unit, modifier: Modi
             modifier = Modifier.padding(start = 8.dp).weight(1f),
         )
         IconButton(onClick = onRefresh) { Icon(Icons.Outlined.Refresh, contentDescription = "Refresh feed", tint = Color.White) }
+        IconButton(onClick = onMyClips) { Icon(Icons.Outlined.AccountCircle, contentDescription = "My clips", tint = Color.White) }
         IconButton(onClick = onPost) { Icon(Icons.Outlined.AddCircleOutline, contentDescription = "Post a clip", tint = Color.White) }
     }
 }
