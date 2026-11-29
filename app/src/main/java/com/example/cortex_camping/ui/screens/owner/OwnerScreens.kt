@@ -27,6 +27,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,7 +59,7 @@ import com.example.cortex_camping.ui.components.CortexContentDialog
 import com.example.cortex_camping.ui.components.CortexTextField
 import com.example.cortex_camping.ui.components.MultiSelectDialog
 import com.example.cortex_camping.ui.components.CortexDivider
-import com.example.cortex_camping.ui.components.CortexMediumTopBar
+import com.example.cortex_camping.ui.components.CortexCenteredTopBar
 import com.example.cortex_camping.ui.components.CortexSegmentedToggle
 import com.example.cortex_camping.ui.components.CampsitePhoto
 import com.example.cortex_camping.ui.components.GroupedSurface
@@ -93,23 +94,16 @@ private fun OwnerTabScaffold(
     unread: Int,
     content: LazyListContent,
 ) {
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            CortexMediumTopBar(
+            CortexCenteredTopBar(
                 title,
                 navigationIcon = {
                     RoleSwitchPill(currentRole = currentRole, onSwitchRole = onRoleSwitch)
                 },
                 actions = {
-                    IconButton(onClick = onProfileClick) {
-                        Icon(
-                            Icons.Outlined.AccountCircle,
-                            contentDescription = "Profile and settings",
-                            tint = CortexTheme.colors.textPrimary
-                        )
-                    }
                     BellAction(onNotifications, unread)
                 },
                 scrollBehavior = scroll,
@@ -630,7 +624,11 @@ fun OwnerNotificationsScreen(
     initialTab: Int = 0,
 ) {
     var tab by rememberSaveable { mutableStateOf(initialTab) }
-    val unread = received.count { !it.read }
+    val unreadIds = received.filterNot { it.read }.map { it.id }
+    LaunchedEffect(tab, unreadIds) {
+        if (tab == 0 && unreadIds.isNotEmpty()) onMarkAllRead()
+    }
+    val unread = unreadIds.size
     NotificationFeedScreen(
         notifications = if (tab == 0) received else sent,
         onBack = onBack,
