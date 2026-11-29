@@ -235,7 +235,7 @@ fun OwnerCampsiteDetailsScreen(
                     { showDates = true },
                 )
                 CortexDivider()
-                LinkListItem("Rules & policies", campsite.rulesUrl.ifBlank { "No rules added yet" }, onOpenRules)
+                LinkListItem("Rules & policies", if (campsite.rules.isBlank()) "No rules added yet" else "View site rules & policies", onOpenRules)
             }
             CortexButton("Edit campsite", onEdit, Modifier.fillMaxWidth())
         }

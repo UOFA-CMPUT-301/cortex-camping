@@ -45,6 +45,7 @@ import com.example.cortex_camping.model.Campsite
 import com.example.cortex_camping.model.Lottery
 import com.example.cortex_camping.model.AppNotification
 import com.example.cortex_camping.model.NotificationTarget
+import com.example.cortex_camping.ui.components.CampsiteRulesDialog
 import com.example.cortex_camping.ui.components.CortexBottomBar
 import com.example.cortex_camping.ui.components.CortexButton
 import com.example.cortex_camping.ui.components.CortexButtonSize
@@ -225,9 +226,11 @@ fun CortexApp(
     fun openMap(site: Campsite) {
         if (!context.openExternal("geo:0,0?q=" + Uri.encode(site.location.ifBlank { site.name }))) toast("No map app found")
     }
+    // the campsite whose rules popup is open, if any
+    var rulesSite by remember { mutableStateOf<Campsite?>(null) }
     fun openRules(site: Campsite) {
-        if (site.rulesUrl.isBlank()) toast("The owner hasn't added rules yet")
-        else if (!context.openExternal(site.rulesUrl)) toast("Couldn't open ${site.rulesUrl}")
+        if (site.rules.isBlank()) toast("The owner hasn't added rules yet")
+        else rulesSite = site
     }
     LaunchedEffect(vm.adminError) {
         vm.adminError?.let { snackbar.showSnackbar(it) }
@@ -719,6 +722,9 @@ fun CortexApp(
             composable(Routes.ADMIN_LOGS) { AdminLogsScreen(vm.communicationLogs, onBack = { nav.popBackStack() }) }
         }
       }
+    }
+    rulesSite?.let { site ->
+        CampsiteRulesDialog(site.name, site.rules, onDismiss = { rulesSite = null })
     }
     if (showRolePicker) {
         RolePickerDialog(
