@@ -459,7 +459,7 @@ fun CortexApp(
                     userId = vm.deviceId,
                     focusClipId = entry.arguments?.getString(TrailShareLink.CLIP_ARG),
                     campsiteName = { vm.campsite(it)?.name },
-                    authorName = vm::entrantName,
+                    authorName = vm::trailAuthorName,
                     onOpenCampsite = { nav.navigate(Routes.campsite(it)) },
                     onPost = { nav.navigate(Routes.TRAILSIDE_POST) },
                     onMessage = ::toast,
