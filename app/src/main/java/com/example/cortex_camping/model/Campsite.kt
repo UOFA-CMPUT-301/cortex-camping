@@ -13,5 +13,5 @@ data class Campsite (
     val rating: Double = 0.0, // campsite rating defaults to 0.0
     val ratingCount: Int = 0, // how many reviews the rating is averaged from
     val location: String = "", // address shown on cards, e.g. "Big Bear Lake, CA"
-    val rulesUrl: String = "" // link to the owner's rules and policies
+    val rules: String = "" // owner's rules and policies, as plain text
 )

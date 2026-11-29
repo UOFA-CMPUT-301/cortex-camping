@@ -50,6 +50,7 @@ import com.example.cortex_camping.ui.components.ActionPair
 import com.example.cortex_camping.ui.components.AmenityChip
 import com.example.cortex_camping.ui.components.AvailabilityDialog
 import com.example.cortex_camping.ui.components.BellAction
+import com.example.cortex_camping.ui.components.ChatsAction
 import com.example.cortex_camping.ui.components.CortexBackTopBar
 import com.example.cortex_camping.ui.components.CortexButton
 import com.example.cortex_camping.ui.components.CortexButtonSize
@@ -104,6 +105,7 @@ private fun OwnerTabScaffold(
                     RoleSwitchPill(currentRole = currentRole, onSwitchRole = onRoleSwitch)
                 },
                 actions = {
+                    ChatsAction()
                     BellAction(onNotifications, unread)
                 },
                 scrollBehavior = scroll,
@@ -229,7 +231,7 @@ fun OwnerCampsiteDetailsScreen(
                     { showDates = true },
                 )
                 CortexDivider()
-                LinkListItem("Rules & policies", campsite.rulesUrl.ifBlank { "No rules added yet" }, onOpenRules)
+                LinkListItem("Rules & policies", if (campsite.rules.isBlank()) "No rules added yet" else "View site rules & policies", onOpenRules)
             }
             CortexButton("Edit campsite", onEdit, Modifier.fillMaxWidth())
         }
