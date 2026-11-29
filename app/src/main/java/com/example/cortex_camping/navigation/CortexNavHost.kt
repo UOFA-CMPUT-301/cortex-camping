@@ -51,6 +51,8 @@ import com.example.cortex_camping.ui.components.CortexButtonSize
 import com.example.cortex_camping.ui.components.CortexButtonStyle
 import com.example.cortex_camping.ui.components.InfoDialog
 import com.example.cortex_camping.ui.components.LocalRoleSwitcher
+import com.example.cortex_camping.ui.components.LocalChatsAction
+import com.example.cortex_camping.ui.screens.ChatsScreen
 import com.example.cortex_camping.ui.components.OwnerBottomBar
 import com.example.cortex_camping.ui.components.OwnerTab
 import com.example.cortex_camping.ui.components.TopLevelTab
@@ -100,6 +102,8 @@ object Routes {
     const val PROFILE = "profile"
     const val EDIT_PROFILE = "profile/edit"
     const val NOTIFICATIONS = "notifications"
+    const val CHATS = "chats"
+    const val OWNER_CHATS = "owner/chats"
     const val CHAT = "chat/{campsiteId}"
     const val CAMPSITE_REVIEWS = "campsite/{id}/reviews"
 
@@ -311,7 +315,12 @@ fun CortexApp(
             }
         },
     ) { inner ->
-      CompositionLocalProvider(LocalRoleSwitcher provides if (BuildConfig.DEBUG || vm.hasAdminProfile) ({ showRolePicker = true }) else null) {
+      CompositionLocalProvider(
+          LocalRoleSwitcher provides if (BuildConfig.DEBUG || vm.hasAdminProfile) ({ showRolePicker = true }) else null,
+          LocalChatsAction provides {
+              nav.navigate(if (vm.role == Role.Owner) Routes.OWNER_CHATS else Routes.CHATS)
+          },
+      ) {
         NavHost(
             navController = nav,
             startDestination = startDestination,
@@ -502,6 +511,26 @@ fun CortexApp(
                         )
                     },
                     onCancel = { nav.popBackStack() },
+                )
+            }
+            composable(Routes.CHATS) {
+                ChatsScreen(
+                    chats = vm.chats(asOwner = false),
+                    participantName = { message ->
+                        vm.campsite(message.campsiteId)?.let { vm.lotteryOwnerName(it.ownerId) } ?: "Owner"
+                    },
+                    campsiteName = { vm.campsite(it)?.name.orEmpty() },
+                    onChat = { nav.navigate(Routes.chat(it.campsiteId)) },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable(Routes.OWNER_CHATS) {
+                ChatsScreen(
+                    chats = vm.chats(asOwner = true),
+                    participantName = { vm.entrantName(it.entrantId) },
+                    campsiteName = { vm.campsite(it)?.name.orEmpty() },
+                    onChat = { nav.navigate(Routes.ownerChat(it.campsiteId, it.entrantId)) },
+                    onBack = { nav.popBackStack() },
                 )
             }
             composable(Routes.NOTIFICATIONS) {

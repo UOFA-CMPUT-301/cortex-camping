@@ -633,6 +633,17 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
 
     // Chat
 
+    // One latest message per campsite/entrant conversation, scoped to the current role.
+    fun chats(asOwner: Boolean): List<Message> {
+        val sites = campsites.associateBy { it.campsiteId }
+        return messageRepository.messages.filter { message ->
+            val site = sites[message.campsiteId]
+            site != null && if (asOwner) site.ownerId == deviceId else message.entrantId == deviceId
+        }.groupBy { it.campsiteId to it.entrantId }
+            .values.map { messages -> messages.maxBy { it.sentAt } }
+            .sortedByDescending { it.sentAt }
+    }
+
     // TODO: messages between this entrant and the campsite's owner, oldest first
     fun conversation(campsiteId: String, entrantId: String): List<Message> =
         messageRepository.conversation(campsiteId, entrantId)
