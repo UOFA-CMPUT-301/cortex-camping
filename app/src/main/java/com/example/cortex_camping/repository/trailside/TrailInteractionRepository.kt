@@ -18,20 +18,16 @@ interface TrailInteractionRepository {
 class FirestoreTrailInteractionRepository(private val userId: String) : TrailInteractionRepository {
     private val interactionsRef = Firebase.firestore.collection(COLLECTION)
     private val _interactions = mutableStateListOf<TrailInteraction>()
-    private val registration: ListenerRegistration
+    private val registration: ListenerRegistration = interactionsRef
+        .whereEqualTo("userId", userId)
+        .addSnapshotListener { snapshot, error ->
+            if (error != null || snapshot == null) return@addSnapshotListener
+            _interactions.clear()
+            _interactions += snapshot.documents.mapNotNull(::toInteraction).sortedByDescending { it.at }
+        }
 
     override val interactions: List<TrailInteraction>
         get() = _interactions
-
-    init {
-        registration = interactionsRef
-            .whereEqualTo("userId", userId)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null || snapshot == null) return@addSnapshotListener
-                _interactions.clear()
-                _interactions += snapshot.documents.mapNotNull(::toInteraction).sortedByDescending { it.at }
-            }
-    }
 
     override fun record(interaction: TrailInteraction) {
         if (interaction.userId != userId || interaction.clipId.isBlank()) return
@@ -49,21 +45,30 @@ class FirestoreTrailInteractionRepository(private val userId: String) : TrailInt
 
     override fun close() = registration.remove()
 
-    private fun toInteraction(document: DocumentSnapshot): TrailInteraction? {
-        val data = document.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return null
-        val type = (data["type"] as? String)?.let { name -> InteractionType.entries.firstOrNull { it.name == name } }
-            ?: return null
-        return TrailInteraction(
-            userId = data["userId"] as? String ?: return null,
-            clipId = data["clipId"] as? String ?: return null,
-            campsiteId = data["campsiteId"] as? String ?: "",
-            tags = data["tags"].toStringList(),
-            type = type,
-            at = data["at"].toLocalDateTime() ?: return null,
-        )
-    }
-
     companion object {
         const val COLLECTION = "trailInteractions"
+
+        /** A single read of [userId]'s interactions; an empty list if it fails. */
+        fun fetchOnce(userId: String, onResult: (List<TrailInteraction>) -> Unit) {
+            Firebase.firestore.collection(COLLECTION)
+                .whereEqualTo("userId", userId)
+                .get()
+                .addOnSuccessListener { snapshot -> onResult(snapshot.documents.mapNotNull(::toInteraction)) }
+                .addOnFailureListener { onResult(emptyList()) }
+        }
+
+        private fun toInteraction(document: DocumentSnapshot): TrailInteraction? {
+            val data = document.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return null
+            val type = (data["type"] as? String)?.let { name -> InteractionType.entries.firstOrNull { it.name == name } }
+                ?: return null
+            return TrailInteraction(
+                userId = data["userId"] as? String ?: return null,
+                clipId = data["clipId"] as? String ?: return null,
+                campsiteId = data["campsiteId"] as? String ?: "",
+                tags = data["tags"].toStringList(),
+                type = type,
+                at = data["at"].toLocalDateTime() ?: return null,
+            )
+        }
     }
 }

@@ -1,6 +1,7 @@
 package com.example.cortex_camping.playback
 
 import android.content.Context
+import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -8,14 +9,22 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.example.cortex_camping.model.trailside.TrailClip
 
+@OptIn(UnstableApi::class)
 class TrailPlaybackController(context: Context) {
-    private val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext).build().apply {
-        repeatMode = Player.REPEAT_MODE_ONE
-    }
+    // Reading through the disk cache means loops and replays don't download the clip again.
+    private val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
+        .setMediaSourceFactory(DefaultMediaSourceFactory(TrailVideoCache.dataSourceFactory(context)))
+        .setLoadControl(fastStartLoadControl())
+        .build()
+        .apply { repeatMode = Player.REPEAT_MODE_ONE }
+    private val preloader = TrailVideoPreloader.get(context)
     private var onLoop: (() -> Unit)? = null
     private var inBackground = false
 
@@ -74,10 +83,21 @@ class TrailPlaybackController(context: Context) {
             hasFirstFrame = false
             isPausedByUser = false
             videoAspectRatio = 0f
-            player.setMediaItem(MediaItem.fromUri(clip.videoUrl))
+            preloader.handOff(clip)
+            player.setMediaItem(
+                MediaItem.Builder()
+                    .setUri(clip.videoUrl)
+                    .setCustomCacheKey(TrailVideoCache.cacheKey(clip))
+                    .build(),
+            )
             player.prepare()
         }
         updatePlayWhenReady()
+    }
+
+    /** Warms the cache with the start of the clips the viewer is likely to swipe to next. */
+    fun preload(clips: List<TrailClip>) {
+        preloader.preload(clips)
     }
 
     fun togglePause() {
@@ -120,7 +140,28 @@ class TrailPlaybackController(context: Context) {
         player.release()
     }
 
+    /**
+     * Start playing once half a second is buffered instead of ExoPlayer's default 2.5 s.
+     * Clips are short and mostly come from the disk cache, so a small start buffer is safe.
+     */
+    private fun fastStartLoadControl() = DefaultLoadControl.Builder()
+        .setBufferDurationsMs(
+            MIN_BUFFER_MS,
+            MAX_BUFFER_MS,
+            BUFFER_FOR_PLAYBACK_MS,
+            BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+        )
+        .setPrioritizeTimeOverSizeThresholds(true)
+        .build()
+
     private fun updatePlayWhenReady() {
         player.playWhenReady = !isPausedByUser && !inBackground
+    }
+
+    private companion object {
+        const val MIN_BUFFER_MS = 15_000
+        const val MAX_BUFFER_MS = 60_000
+        const val BUFFER_FOR_PLAYBACK_MS = 500
+        const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 1_500
     }
 }

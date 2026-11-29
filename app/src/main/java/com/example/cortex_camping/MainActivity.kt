@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.cortex_camping.model.AppNotification
 import com.example.cortex_camping.navigation.CortexApp
+import com.example.cortex_camping.playback.TrailFeedWarmup
 import com.example.cortex_camping.push.PushNotifications
 import com.example.cortex_camping.ui.theme.CortexTheme
 import com.example.cortex_camping.util.DeviceUtils
@@ -35,6 +36,8 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         setUpPush()
+        // start fetching the first Trailside clips now so the tab opens to a clip that's already loaded
+        if (savedInstanceState == null) TrailFeedWarmup.start(this, DeviceUtils.getDeviceId(this))
         // a recreated activity has already handled the tap that started it
         if (savedInstanceState == null) tappedNotification = PushNotifications.fromTap(intent, DeviceUtils.getDeviceId(this))
         setContent {
