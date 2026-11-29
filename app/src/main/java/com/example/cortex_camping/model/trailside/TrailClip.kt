@@ -18,6 +18,8 @@ data class TrailClip(
 ) {
     val hasCampsite: Boolean
         get() = campsiteId.isNotBlank()
+    // Only person who posted it can delete it
+    fun isAuthor(userId: String): Boolean = userId.isNotBlank() && authorId == userId
 
     companion object {
         const val MAX_CAPTION_LENGTH = 300
