@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Badge
@@ -201,6 +202,7 @@ data class BottomNavItem(val label: String, val icon: ImageVector)
 
 enum class TopLevelTab(val item: BottomNavItem) {
     Browse(BottomNavItem("Browse", Icons.Outlined.LocationOn)),
+    Trailside(BottomNavItem("Trailside", Icons.Outlined.PlayCircle)),
     Reservations(BottomNavItem("My Reservations", Icons.Outlined.AccountCircle)),
     Lotteries(BottomNavItem("My Lotteries", Icons.Outlined.Notifications)),
 }
