@@ -38,3 +38,5 @@ fun formatRelativeTime(time: LocalDateTime, now: LocalDateTime = LocalDateTime.n
 fun nights(nights: Int) = "$nights night${if (nights == 1) "" else "s"}"
 
 fun nightsGuests(nights: Int, guests: Int) = "${nights(nights)} · $guests guest${if (guests == 1) "" else "s"}"
+
+fun countLabel(count: Int, word: String) = "$count $word${if (count == 1) "" else "s"}"
