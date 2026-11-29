@@ -31,6 +31,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="cortexcamping" android:host="campsite" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="cortexcamping" android:host="trailside" />
+            </intent-filter>
         </activity>
 
         <!-- push notifications, sent by functions/lib/push.js -->

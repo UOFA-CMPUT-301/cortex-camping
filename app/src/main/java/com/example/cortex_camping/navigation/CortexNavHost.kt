@@ -42,6 +42,9 @@ import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.example.cortex_camping.BuildConfig
 import com.example.cortex_camping.model.Campsite
+import com.example.cortex_camping.model.trailside.TrailShareLink
+import com.example.cortex_camping.ui.screens.trailside.TrailPostRoute
+import com.example.cortex_camping.ui.screens.trailside.TrailsideRoute
 import com.example.cortex_camping.model.Lottery
 import com.example.cortex_camping.model.AppNotification
 import com.example.cortex_camping.model.NotificationTarget
@@ -112,6 +115,8 @@ object Routes {
     const val OWNER_CHATS = "owner/chats"
     const val CHAT = "chat/{campsiteId}"
     const val CAMPSITE_REVIEWS = "campsite/{id}/reviews"
+    const val TRAILSIDE = "trailside?${TrailShareLink.CLIP_ARG}={${TrailShareLink.CLIP_ARG}}"
+    const val TRAILSIDE_POST = "trailside/post"
 
     const val OWNER_CAMPSITES = "owner/campsites"
     const val OWNER_CAMPSITE_FORM = "owner/campsite?id={id}"
@@ -132,6 +137,7 @@ object Routes {
     fun reservations(chooseLotteryId: String? = null) = "reservations" + (chooseLotteryId?.let { "?choose=$it" } ?: "")
     fun campsite(id: String, lotteryTab: Boolean = false) = "campsite/$id?tab=${if (lotteryTab) 1 else 0}"
     fun chat(campsiteId: String) = "chat/$campsiteId"
+    fun trailside(clipId: String? = null) = "trailside" + (clipId?.let { "?${TrailShareLink.CLIP_ARG}=$it" } ?: "")
     fun ownerCampsiteForm(id: String? = null) = "owner/campsite" + (id?.let { "?id=$it" } ?: "")
     fun ownerCampsiteDetails(id: String) = "owner/campsite/details/$id"
     fun ownerLotteryForm(id: String? = null) = "owner/lottery" + (id?.let { "?id=$it" } ?: "")
@@ -152,6 +158,7 @@ private fun NavHostController.enterRole(role: Role, registered: Boolean) {
 private fun tabFor(route: String?): TopLevelTab? = when {
     route == null -> null
     route.startsWith("browse") -> TopLevelTab.Browse
+    route == Routes.TRAILSIDE -> TopLevelTab.Trailside
     route.startsWith("reservations") -> TopLevelTab.Reservations
     route.startsWith("lotteries") -> TopLevelTab.Lotteries
     else -> null
@@ -160,6 +167,7 @@ private fun tabFor(route: String?): TopLevelTab? = when {
 private fun NavHostController.switchTab(tab: TopLevelTab) {
     val route = when (tab) {
         TopLevelTab.Browse -> Routes.BROWSE
+        TopLevelTab.Trailside -> Routes.trailside()
         TopLevelTab.Reservations -> Routes.reservations()
         TopLevelTab.Lotteries -> Routes.LOTTERIES
     }
@@ -452,6 +460,30 @@ fun CortexApp(
                     onProfileClick = { nav.navigate(Routes.PROFILE) },
                     onNotificationsClick = { nav.navigate(Routes.NOTIFICATIONS) },
                     onLeave = { vm.leaveLottery(it); toast("You left the lottery") },
+                )
+            }
+            composable(
+                Routes.TRAILSIDE,
+                arguments = listOf(navArgument(TrailShareLink.CLIP_ARG) { type = NavType.StringType; nullable = true; defaultValue = null }),
+                deepLinks = listOf(navDeepLink { uriPattern = TrailShareLink.URI_PATTERN }),
+            ) { entry ->
+                TrailsideRoute(
+                    userId = vm.deviceId,
+                    focusClipId = entry.arguments?.getString(TrailShareLink.CLIP_ARG),
+                    campsiteName = { vm.campsite(it)?.name },
+                    authorName = vm::trailAuthorName,
+                    onOpenCampsite = { nav.navigate(Routes.campsite(it)) },
+                    onPost = { nav.navigate(Routes.TRAILSIDE_POST) },
+                    onMessage = ::toast,
+                )
+            }
+            composable(Routes.TRAILSIDE_POST) {
+                TrailPostRoute(
+                    userId = vm.deviceId,
+                    campsites = vm.campsites,
+                    onPosted = { nav.popBackStack() },
+                    onBack = { nav.popBackStack() },
+                    onMessage = ::toast,
                 )
             }
             composable(

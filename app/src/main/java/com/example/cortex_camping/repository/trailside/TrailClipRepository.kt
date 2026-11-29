@@ -1,0 +1,110 @@
+package com.example.cortex_camping.repository.trailside
+
+import androidx.compose.runtime.mutableStateListOf
+import com.example.cortex_camping.model.trailside.TrailClip
+import com.google.firebase.Firebase
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.firestore
+
+interface TrailClipRepository {
+    val clips: List<TrailClip>
+    fun fetch(clipId: String, onResult: (TrailClip?) -> Unit)
+    fun post(clip: TrailClip, onResult: (String?) -> Unit = {})
+    fun recordShare(clipId: String)
+    fun close()
+}
+
+class FirestoreTrailClipRepository(private val feedSize: Long = 200) : TrailClipRepository {
+    private val clipsRef = Firebase.firestore.collection(COLLECTION)
+    private val _clips = mutableStateListOf<TrailClip>()
+    private var registration: ListenerRegistration? = null
+
+    override val clips: List<TrailClip>
+        get() {
+            if (registration == null) listen()
+            return _clips
+        }
+
+    private fun listen() {
+        registration = clipsRef
+            .orderBy("postedAt", Query.Direction.DESCENDING)
+            .limit(feedSize)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                _clips.clear()
+                _clips += snapshot.documents.mapNotNull(::toClip)
+            }
+    }
+
+    override fun fetch(clipId: String, onResult: (TrailClip?) -> Unit) {
+        if (clipId.isBlank()) return onResult(null)
+        clipsRef.document(clipId).get()
+            .addOnSuccessListener { onResult(toClip(it)) }
+            .addOnFailureListener { onResult(null) }
+    }
+
+    override fun post(clip: TrailClip, onResult: (String?) -> Unit) {
+        val caption = clip.caption.trim()
+        when {
+            clip.authorId.isBlank() -> return onResult("Sign in before posting.")
+            clip.videoUrl.isBlank() -> return onResult("Add a video first.")
+            caption.length > TrailClip.MAX_CAPTION_LENGTH ->
+                return onResult("Captions can be up to ${TrailClip.MAX_CAPTION_LENGTH} characters.")
+        }
+        val document = clipsRef.document()
+        document.set(toMap(clip.copy(id = document.id, caption = caption)))
+            .addOnSuccessListener { onResult(null) }
+            .addOnFailureListener { onResult(it.message ?: "Couldn't post the clip.") }
+    }
+
+    override fun recordShare(clipId: String) {
+        if (clipId.isBlank()) return
+        clipsRef.document(clipId).update("shareCount", FieldValue.increment(1))
+    }
+
+    override fun close() {
+        registration?.remove()
+        registration = null
+    }
+
+    private fun toMap(clip: TrailClip): Map<String, Any?> = mapOf(
+        "id" to clip.id,
+        "authorId" to clip.authorId,
+        "campsiteId" to clip.campsiteId,
+        "videoUrl" to clip.videoUrl,
+        "thumbnailUrl" to clip.thumbnailUrl,
+        "caption" to clip.caption,
+        "tags" to clip.tags,
+        "postedAt" to FieldValue.serverTimestamp(),
+        "likeCount" to 0,
+        "commentCount" to 0,
+        "shareCount" to 0,
+        "aspectRatio" to clip.aspectRatio,
+    )
+
+    private fun toClip(document: DocumentSnapshot): TrailClip? {
+        val data = document.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return null
+        val videoUrl = data["videoUrl"] as? String ?: return null
+        return TrailClip(
+            id = document.id,
+            authorId = data["authorId"] as? String ?: "",
+            campsiteId = data["campsiteId"] as? String ?: "",
+            videoUrl = videoUrl,
+            thumbnailUrl = data["thumbnailUrl"] as? String,
+            caption = data["caption"] as? String ?: "",
+            tags = data["tags"].toStringList(),
+            postedAt = data["postedAt"].toLocalDateTime() ?: return null,
+            likeCount = data["likeCount"].toCount(),
+            commentCount = data["commentCount"].toCount(),
+            shareCount = data["shareCount"].toCount(),
+            aspectRatio = (data["aspectRatio"] as? Number)?.toFloat() ?: 0f,
+        )
+    }
+
+    companion object {
+        const val COLLECTION = "trailClips"
+    }
+}

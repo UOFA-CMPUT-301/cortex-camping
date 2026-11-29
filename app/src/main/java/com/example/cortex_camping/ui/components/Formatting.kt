@@ -1,5 +1,6 @@
 package com.example.cortex_camping.ui.components
 
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -22,6 +23,17 @@ fun formatTime(time: LocalDateTime): String = time.format(clockTime)
 
 fun formatSentAt(time: LocalDateTime): String =
     if (time.toLocalDate() == LocalDate.now()) formatTime(time) else time.format(shortDate)
+
+fun formatRelativeTime(time: LocalDateTime, now: LocalDateTime = LocalDateTime.now()): String {
+    val elapsed = Duration.between(time, now)
+    return when {
+        elapsed.toMinutes() < 1 -> "now"
+        elapsed.toHours() < 1 -> "${elapsed.toMinutes()}m"
+        elapsed.toDays() < 1 -> "${elapsed.toHours()}h"
+        elapsed.toDays() < 7 -> "${elapsed.toDays()}d"
+        else -> time.format(shortDate)
+    }
+}
 
 fun nights(nights: Int) = "$nights night${if (nights == 1) "" else "s"}"
 

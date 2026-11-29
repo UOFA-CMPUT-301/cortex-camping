@@ -385,6 +385,11 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         campsiteRepository.campsites.filter { it.ownerId == ownerId }.map { it.campsiteId }.toSet()
 
     // name of an owner from their profile, falling back to their email
+    fun trailAuthorName(id: String): String =
+        entrantRepository.entrants.firstOrNull { it.id == id }?.name?.takeIf { it.isNotBlank() }
+            ?: ownerRepository.owners.firstOrNull { it.id == id }?.name?.takeIf { it.isNotBlank() }
+            ?: "Camper"
+
     fun lotteryOwnerName(id: String): String = ownerRepository.owners.firstOrNull { it.id == id }
         ?.let { it.name.ifBlank { it.email } }
         ?.takeIf { it.isNotBlank() }
