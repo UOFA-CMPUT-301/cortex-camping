@@ -1,0 +1,69 @@
+package com.example.cortex_camping.repository.trailside
+
+import androidx.compose.runtime.mutableStateListOf
+import com.example.cortex_camping.model.trailside.InteractionType
+import com.example.cortex_camping.model.trailside.TrailInteraction
+import com.google.firebase.Firebase
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.firestore
+
+interface TrailInteractionRepository {
+    val interactions: List<TrailInteraction>
+    fun record(interaction: TrailInteraction)
+    fun close()
+}
+
+class FirestoreTrailInteractionRepository(private val userId: String) : TrailInteractionRepository {
+    private val interactionsRef = Firebase.firestore.collection(COLLECTION)
+    private val _interactions = mutableStateListOf<TrailInteraction>()
+    private val registration: ListenerRegistration
+
+    override val interactions: List<TrailInteraction>
+        get() = _interactions
+
+    init {
+        registration = interactionsRef
+            .whereEqualTo("userId", userId)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                _interactions.clear()
+                _interactions += snapshot.documents.mapNotNull(::toInteraction).sortedByDescending { it.at }
+            }
+    }
+
+    override fun record(interaction: TrailInteraction) {
+        if (interaction.userId != userId || interaction.clipId.isBlank()) return
+        interactionsRef.add(
+            mapOf(
+                "userId" to interaction.userId,
+                "clipId" to interaction.clipId,
+                "campsiteId" to interaction.campsiteId,
+                "tags" to interaction.tags,
+                "type" to interaction.type.name,
+                "at" to FieldValue.serverTimestamp(),
+            )
+        )
+    }
+
+    override fun close() = registration.remove()
+
+    private fun toInteraction(document: DocumentSnapshot): TrailInteraction? {
+        val data = document.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return null
+        val type = (data["type"] as? String)?.let { name -> InteractionType.entries.firstOrNull { it.name == name } }
+            ?: return null
+        return TrailInteraction(
+            userId = data["userId"] as? String ?: return null,
+            clipId = data["clipId"] as? String ?: return null,
+            campsiteId = data["campsiteId"] as? String ?: "",
+            tags = data["tags"].toStringList(),
+            type = type,
+            at = data["at"].toLocalDateTime() ?: return null,
+        )
+    }
+
+    companion object {
+        const val COLLECTION = "trailInteractions"
+    }
+}
