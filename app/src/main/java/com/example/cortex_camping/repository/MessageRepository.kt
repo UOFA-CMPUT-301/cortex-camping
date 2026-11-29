@@ -54,9 +54,9 @@ class MessageRepository {
      *
      * Blank participant/campsite IDs and whitespace-only text are ignored. Text is trimmed
      * before storage. The snapshot listener supplies the displayed message; this method
-     * does not report write completion or errors and does not send a notification.
+     * invokes onSent only after a successful write so callers can notify the recipient.
      */
-    fun sendMessage(campsiteId: String, entrantId: String, senderId: String, text: String) {
+    fun sendMessage(campsiteId: String, entrantId: String, senderId: String, text: String, onSent: () -> Unit = {}) {
         if (campsiteId.isBlank() || entrantId.isBlank() || senderId.isBlank()) return
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
@@ -70,7 +70,7 @@ class MessageRepository {
             text = trimmed,
             sentAt = LocalDateTime.now()
         )
-        document.set(messageToMap(message))
+        document.set(messageToMap(message)).addOnSuccessListener { onSent() }
     }
 
     /** Serializes a message, replacing its local sentAt value with a server timestamp. */
