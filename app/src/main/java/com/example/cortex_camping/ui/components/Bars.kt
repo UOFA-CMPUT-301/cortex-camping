@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.BadgedBox
@@ -89,6 +90,16 @@ fun CortexCenteredTopBar(
         ),
         scrollBehavior = scrollBehavior,
     )
+}
+
+val LocalChatsAction = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
+
+@Composable
+fun ChatsAction() {
+    val onClick = LocalChatsAction.current ?: return
+    IconButton(onClick = onClick) {
+        Icon(Icons.AutoMirrored.Outlined.Chat, contentDescription = "Chats", tint = CortexTheme.colors.textPrimary)
+    }
 }
 
 val LocalRoleSwitcher = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -177,6 +188,7 @@ fun CortexHomeTopBar(
             RoleSwitchPill(currentRole = currentRole, onSwitchRole = onRoleSwitch)
         },
         actions = {
+            ChatsAction()
             IconButton(onClick = onProfileClick) {
                 Icon(Icons.Outlined.AccountCircle, contentDescription = "Profile", tint = CortexTheme.colors.textPrimary)
             }
