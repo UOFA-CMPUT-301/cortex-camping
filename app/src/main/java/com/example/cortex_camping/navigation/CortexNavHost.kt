@@ -843,11 +843,6 @@ fun CortexApp(
     }
 }
 
-@Composable
-fun HelpDocsDialog(onDismiss: () -> Unit) {
-    TODO("Not yet implemented")
-}
-
 // shown to winners of a lottery that covers several campsites: pick the one you want, the rest are released
 @Composable
 private fun CampsitePickerDialog(
