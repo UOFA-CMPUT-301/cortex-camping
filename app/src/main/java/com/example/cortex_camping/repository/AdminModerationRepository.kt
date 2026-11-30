@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.example.cortex_camping.model.ReservationStatus
 import com.example.cortex_camping.ui.screens.admin.ManagedUser
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.ListenerRegistration
@@ -74,12 +75,26 @@ class AdminModerationRepository {
         deleteDocument(if (user.isOwner) "owners" else "entrants", user.id, onResult)
 
     /**
-     * Deletes the campsite document identified by [id], without cascading to related records.
+     * Deletes the campsite document identified by [id] and cancels its active reservations,
+     * keeping [name] on every reservation so campers can still see which campsite it was.
      *
      * @param onResult Receives null after server acknowledgement, or an error description.
      */
-    fun deleteCampsite(id: String, onResult: (String?) -> Unit) =
-        deleteDocument("campsite", id, onResult)
+    fun deleteCampsite(id: String, name: String, onResult: (String?) -> Unit) {
+        if (!validateRecord(id, onResult)) return
+        db.collection("reservations").whereEqualTo("campsiteId", id).get()
+            .continueWithTask { query ->
+                val batch = db.batch()
+                query.result.documents.forEach { doc ->
+                    val active = ReservationRepository.fromMap(doc.data.orEmpty())?.isActive() == true
+                    batch.update(doc.reference, if (active) mapOf("campsiteName" to name, "status" to ReservationStatus.CANCELLED.name) else mapOf("campsiteName" to name))
+                }
+                batch.delete(db.collection("campsite").document(id))
+                batch.commit()
+            }
+            .addOnSuccessListener { onResult(null) }
+            .addOnFailureListener { onResult(it.message ?: "Deletion failed. Please retry.") }
+    }
 
     /** Validates the document ID, deletes the record, and forwards the write result. */
     private fun deleteDocument(collection: String, id: String, onResult: (String?) -> Unit) {

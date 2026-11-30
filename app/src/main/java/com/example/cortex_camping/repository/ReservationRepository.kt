@@ -231,7 +231,8 @@ class ReservationRepository {
             "status" to reservation.status.name,
             "rating" to reservation.rating,
             "rejectionReason" to reservation.rejectionReason,
-            "review" to reservation.review
+            "review" to reservation.review,
+            "campsiteName" to reservation.campsiteName
         )
 
         /**
@@ -255,7 +256,8 @@ class ReservationRepository {
                         ?: ReservationStatus.CONFIRMED,
                     rating = (data["rating"] as? Number)?.toInt() ?: 0,
                     rejectionReason = data["rejectionReason"] as? String ?: "",
-                    review = data["review"] as? String ?: ""
+                    review = data["review"] as? String ?: "",
+                    campsiteName = data["campsiteName"] as? String ?: ""
                 )
             } catch (e: Exception) {
                 null
