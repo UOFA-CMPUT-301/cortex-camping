@@ -200,7 +200,7 @@ class ReservationRepository {
                 stars = stars,
                 previousStars = previous
             )
-            transaction.update(reservationDoc, "rating", stars)
+            transaction.update(reservationDoc, mapOf("rating" to stars, "review" to text))
             transaction.update(campsiteDoc, mapOf("rating" to summary.average, "ratingCount" to summary.count))
             null
         }
