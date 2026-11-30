@@ -859,7 +859,7 @@ fun CortexApp(
                     entrantName = vm::entrantName,
                     onBack = { nav.back() },
                     onDelete = { reservation ->
-                        vm.deleteReview(reservation) { error -> toast(error ?: "Rating removed") }
+                        vm.deleteReview(reservation) { error -> toast(error ?: "Review and rating removed") }
                     },
                 )
             }
