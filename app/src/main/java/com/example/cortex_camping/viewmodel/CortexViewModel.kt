@@ -135,6 +135,9 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
     /** Every campsite. */
     val campsites: List<Campsite> get() = campsiteRepository.campsites
 
+    /** True once the campsites have loaded, so a missing one really doesn't exist. */
+    val campsitesLoaded: Boolean get() = campsiteRepository.loaded
+
     /** The campsite with [id], or null if it doesn't exist. */
     fun campsite(id: String): Campsite? = campsites.firstOrNull { it.campsiteId == id }
 

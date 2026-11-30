@@ -57,7 +57,7 @@ private fun CardsPreview() = CortexTheme {
         CampsiteListCard(site, {})
         ReservationCard(PreviewData.reservation, site, {}, {})
         LotteryEntryCard(PreviewData.lottery, site, PreviewData.USER_ID, {})
-        CampsiteLotteryCard(PreviewData.lottery, PreviewData.USER_ID, {}, {}, {}, {}, {})
+        CampsiteLotteryCard(PreviewData.lottery, PreviewData.USER_ID, {}, {}, {}, {})
     }
 }
 
