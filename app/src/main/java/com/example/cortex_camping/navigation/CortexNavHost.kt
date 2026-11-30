@@ -49,8 +49,6 @@ import com.example.cortex_camping.model.Lottery
 import com.example.cortex_camping.model.AppNotification
 import com.example.cortex_camping.model.NotificationTarget
 import com.example.cortex_camping.ui.components.CampsiteRulesDialog
-import com.example.cortex_camping.ui.components.AdminBottomBar
-import com.example.cortex_camping.ui.components.AdminTab
 import com.example.cortex_camping.ui.components.CortexBottomBar
 import com.example.cortex_camping.ui.components.CortexButton
 import com.example.cortex_camping.ui.components.CortexButtonSize
@@ -61,7 +59,10 @@ import com.example.cortex_camping.ui.components.LocalChatsAction
 import com.example.cortex_camping.ui.screens.ChatsScreen
 import com.example.cortex_camping.ui.components.OwnerBottomBar
 import com.example.cortex_camping.ui.components.OwnerTab
+import com.example.cortex_camping.ui.components.AdminBottomBar
+import com.example.cortex_camping.ui.components.AdminTab
 import com.example.cortex_camping.ui.components.TopLevelTab
+import com.example.cortex_camping.ui.components.HelpDocsDialog
 import com.example.cortex_camping.ui.screens.WelcomeScreen
 import com.example.cortex_camping.ui.screens.LoginRoleScreen
 import com.example.cortex_camping.ui.screens.BrowseScreen
@@ -81,9 +82,9 @@ import com.example.cortex_camping.ui.screens.admin.AdminCampsitesScreen
 import com.example.cortex_camping.ui.screens.admin.AdminDashboardScreen
 import com.example.cortex_camping.ui.screens.admin.AdminImagesScreen
 import com.example.cortex_camping.ui.screens.admin.AdminLogsScreen
-import com.example.cortex_camping.ui.screens.admin.AdminReportsRoute
 import com.example.cortex_camping.ui.screens.admin.AdminUsersScreen
 import com.example.cortex_camping.ui.screens.owner.CampsiteFormScreen
+import com.example.cortex_camping.ui.screens.admin.AdminReportsRoute
 import com.example.cortex_camping.ui.screens.owner.LotteryFormScreen
 import com.example.cortex_camping.ui.screens.owner.OwnerCampsiteDetailsScreen
 import com.example.cortex_camping.ui.screens.owner.OwnerCampsitesScreen
@@ -206,7 +207,6 @@ private fun NavHostController.switchOwnerTab(tab: OwnerTab) {
         restoreState = true
     }
 }
-
 private val adminRoutes = setOf(
     Routes.ADMIN, Routes.ADMIN_CAMPSITES, Routes.ADMIN_USERS, Routes.ADMIN_IMAGES,
     Routes.ADMIN_REVIEWS, Routes.ADMIN_LOGS, Routes.ADMIN_REPORTS,
@@ -369,7 +369,6 @@ fun CortexApp(
                         AdminModeBar(role = vm.role, onBackToAdmin = { enterAs(Role.Admin) })
                     }
                     when {
-                        showAdminBar -> AdminBottomBar(selected = adminTabFor(route), onSelect = { nav.switchAdminTab(it) })
                         userBar -> CortexBottomBar(selected = tabFor(route), onSelect = { nav.switchTab(it) })
                         showOwnerBar -> OwnerBottomBar(selected = ownerTabFor(route), onSelect = { nav.switchOwnerTab(it) })
                     }
@@ -377,494 +376,499 @@ fun CortexApp(
             }
         },
     ) { inner ->
-        CompositionLocalProvider(
-            LocalRoleSwitcher provides if (BuildConfig.DEBUG || vm.hasAdminProfile) ({ showRolePicker = true }) else null,
-            LocalChatsAction provides {
-                nav.navigate(if (vm.role == Role.Owner) Routes.OWNER_CHATS else Routes.CHATS)
-            },
+      CompositionLocalProvider(
+          LocalRoleSwitcher provides if (BuildConfig.DEBUG || vm.hasAdminProfile) ({ showRolePicker = true }) else null,
+          LocalChatsAction provides {
+              nav.navigate(if (vm.role == Role.Owner) Routes.OWNER_CHATS else Routes.CHATS)
+          },
+      ) {
+        NavHost(
+            navController = nav,
+            startDestination = startDestination,
+            modifier = Modifier.padding(bottom = inner.calculateBottomPadding()),
         ) {
-            NavHost(
-                navController = nav,
-                startDestination = startDestination,
-                modifier = Modifier.padding(bottom = inner.calculateBottomPadding()),
-            ) {
-                composable(Routes.WELCOME) {
-                    val accounts = mutableListOf<String>()
-                    if (vm.owner != null) accounts.add("Campsite Owner")
-                    if (vm.entrant != null) accounts.add("Camper")
-                    val accountText = if (accounts.isNotEmpty()) {
-                        "Accounts on device: ${accounts.joinToString(", ")}"
-                    } else {"None"}
-                    WelcomeScreen(
-                        hasAccount = vm.canLogIn,
-                        accountDescription = accountText,
-                        onRegisterClick = { nav.navigate(Routes.REGISTER) },
-                        onLoginClick = {
-                            nav.navigate(Routes.LOGIN_ROLE)
-                        }
-                    )
-                }
-                composable(Routes.REGISTER) {
-                    RegisterScreen(
-                        onRegister = { name, email, phone, image ->
-                            vm.register(name, email, phone, image, onImageError = { toast(it) })
-                            if (registeringCamper) {
-                                // they already picked Camper on role select, so go straight in
-                                registeringCamper = false
-                                vm.role = Role.User
-                                nav.enterRole(Role.User, registered = true)
-                            } else {
-                                // new accounts pick their role, just like logging in
-                                nav.navigate(Routes.LOGIN_ROLE) { popUpTo(Routes.WELCOME) { inclusive = true } }
-                            }
-                        },
-                    )
-                }
-                composable(Routes.LOGIN_ROLE) {
-                    LoginRoleScreen(
-                        roles = vm.availableRoles,
-                        onSelectRole = { selectedRole -> enterAs(selectedRole) },
-                        onBack = { nav.popBackStack() },
-                    )
-                }
-                composable(Routes.BROWSE) {
-                    BrowseScreen(
-                        currentRole = vm.role,
-                        onRoleSwitch = { enterAs(it) },
-                        campsites = vm.campsites,
-                        unreadNotifications = vm.unreadCount,
-                        onCampsiteClick = { nav.navigate(Routes.campsite(it.campsiteId)) },
-                        onProfileClick = { nav.navigate(Routes.PROFILE) },
-                        onNotificationsClick = { nav.navigate(Routes.NOTIFICATIONS) },
-                    )
-                }
-                composable(
-                    Routes.RESERVATIONS,
-                    arguments = listOf(navArgument("choose") { type = NavType.StringType; nullable = true; defaultValue = null }),
-                ) { entry ->
-                    var chooseFor by rememberSaveable { mutableStateOf(entry.arguments?.getString("choose")) }
-                    var campsiteFor by rememberSaveable { mutableStateOf<String?>(null) } // set once a winner picks a campsite
-                    ReservationsScreen(
-                        currentRole = vm.role,
-                        onRoleSwitch = { enterAs(it) },
-                        upcoming = vm.upcomingReservations,
-                        past = vm.pastReservations,
-                        offers = vm.bookingOffers,
-                        offerCampsite = vm::offerCampsite,
-                        campsite = vm::campsite,
-                        unreadNotifications = vm.unreadCount,
-                        onProfileClick = { nav.navigate(Routes.PROFILE) },
-                        onNotificationsClick = { nav.navigate(Routes.NOTIFICATIONS) },
-                        onMessageOwner = { nav.navigate(Routes.chat(it.campsiteId)) },
-                        onCancel = { vm.cancelReservation(it) { error -> toast(error ?: "Reservation cancelled") } },
-                        onChooseDates = { chooseFor = it.id },
-                        onDecline = { vm.declineOffer(it) { error -> toast(error ?: "Offer declined") } },
-                        onRate = { r, stars, review -> vm.rate(r, stars, review) { error -> toast(error ?: "Thanks for reviewing your stay") } },
-                    )
-                    chooseFor?.let { id ->
-                        val lottery = vm.bookingOffers.firstOrNull { it.id == id }
-                        // a multi-campsite win asks which campsite first; a single-campsite lottery skips that step
-                        val siteId = lottery?.let { campsiteFor ?: it.campsiteIds.singleOrNull() }
-                        val site = siteId?.let(vm::campsite)
-                        when {
-                            lottery == null -> { chooseFor = null; campsiteFor = null }
-                            siteId == null -> CampsitePickerDialog(
-                                lottery = lottery,
-                                campsite = vm::campsite,
-                                openStays = { vm.openCheckIns(lottery, it).size },
-                                onPick = { campsiteFor = it.campsiteId },
-                                onDismiss = { chooseFor = null },
-                            )
-                            site == null -> { chooseFor = null; campsiteFor = null }
-                            else -> ChooseDatesDialog(
-                                lottery = lottery, campsite = site, taken = vm.takenDates(site),
-                                onConfirm = { s, e ->
-                                    vm.chooseDates(lottery, site.campsiteId, s, e) { error -> toast(error ?: "Dates confirmed") }
-                                    chooseFor = null; campsiteFor = null
-                                },
-                                onDismiss = { chooseFor = null; campsiteFor = null },
-                            )
-                        }
+            composable(Routes.WELCOME) {
+                val accounts = mutableListOf<String>()
+                if (vm.owner != null) accounts.add("Campsite Owner")
+                if (vm.entrant != null) accounts.add("Camper")
+                val accountText = if (accounts.isNotEmpty()) {
+                    "Accounts on device: ${accounts.joinToString(", ")}"
+                } else {"None"}
+                WelcomeScreen(
+                    hasAccount = vm.canLogIn,
+                    accountDescription = accountText,
+                    onRegisterClick = { nav.navigate(Routes.REGISTER) },
+                    onLoginClick = {
+                        nav.navigate(Routes.LOGIN_ROLE)
                     }
-                }
-                composable(Routes.LOTTERIES) {
-                    LotteriesScreen(
-                        currentRole = vm.role,
-                        onRoleSwitch = { enterAs(it) },
-                        lotteries = vm.myLotteries,
-                        userId = vm.deviceId,
-                        campsite = vm::campsite,
-                        unreadNotifications = vm.unreadCount,
-                        onProfileClick = { nav.navigate(Routes.PROFILE) },
-                        onNotificationsClick = { nav.navigate(Routes.NOTIFICATIONS) },
-                        onLeave = { vm.leaveLottery(it); toast("You left the lottery") },
-                    )
-                }
-                composable(
-                    Routes.TRAILSIDE,
-                    arguments = listOf(navArgument(TrailShareLink.CLIP_ARG) { type = NavType.StringType; nullable = true; defaultValue = null }),
-                    deepLinks = listOf(navDeepLink { uriPattern = TrailShareLink.URI_PATTERN }),
-                ) { entry ->
-                    TrailsideRoute(
-                        userId = vm.deviceId,
-                        isAdmin = vm.role == Role.Admin,
-                        focusClipId = entry.arguments?.getString(TrailShareLink.CLIP_ARG),
-                        campsiteName = { vm.campsite(it)?.name },
-                        authorName = vm::trailAuthorName,
-                        onOpenCampsite = { nav.navigate(Routes.campsite(it)) },
-                        onPost = { nav.navigate(Routes.TRAILSIDE_POST) },
-                        onMyClips = { nav.navigate(Routes.TRAILSIDE_MINE) },
-                        onMessage = ::toast,
-                    )
-                }
-                composable(Routes.TRAILSIDE_POST) {
-                    TrailPostRoute(
-                        userId = vm.deviceId,
-                        campsites = vm.campsites,
-                        onPosted = { nav.popBackStack() },
-                        onBack = { nav.popBackStack() },
-                        onMessage = ::toast,
-                    )
-                }
-                composable(Routes.TRAILSIDE_MINE) {
-                    MyClipsRoute(
-                        userId = vm.deviceId,
-                        authorName = vm.trailAuthorName(vm.deviceId),
-                        onPost = { nav.navigate(Routes.TRAILSIDE_POST) },
-                        onBack = { nav.popBackStack() },
-                        onMessage = ::toast,
-                    )
-                }
-                composable(
-                    Routes.CAMPSITE,
-                    arguments = listOf(
-                        navArgument("id") { type = NavType.StringType },
-                        navArgument("tab") { type = NavType.IntType; defaultValue = 0 },
-                    ),
-                    deepLinks = listOf(navDeepLink { uriPattern = "cortexcamping://campsite/{id}" }),
-                ) { entry ->
-                    val id = entry.arguments?.getString("id").orEmpty()
-                    val site = vm.campsite(id)
-                    if (site == null) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                        return@composable
+                )
+            }
+            composable(Routes.REGISTER) {
+                RegisterScreen(
+                    onRegister = { name, email, phone, image ->
+                        vm.register(name, email, phone, image, onImageError = { toast(it) })
+                        if (registeringCamper) {
+                            // they already picked Camper on role select, so go straight in
+                            registeringCamper = false
+                            vm.role = Role.User
+                            nav.enterRole(Role.User, registered = true)
+                        } else {
+                            // new accounts pick their role, just like logging in
+                            nav.navigate(Routes.LOGIN_ROLE) { popUpTo(Routes.WELCOME) { inclusive = true } }
+                        }
+                    },
+                )
+            }
+            composable(Routes.LOGIN_ROLE) {
+                LoginRoleScreen(
+                    roles = vm.availableRoles,
+                    onSelectRole = { selectedRole -> enterAs(selectedRole) },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable(Routes.BROWSE) {
+                BrowseScreen(
+                    currentRole = vm.role,
+                    onRoleSwitch = { enterAs(it) },
+                    campsites = vm.campsites,
+                    unreadNotifications = vm.unreadCount,
+                    onCampsiteClick = { nav.navigate(Routes.campsite(it.campsiteId)) },
+                    onProfileClick = { nav.navigate(Routes.PROFILE) },
+                    onNotificationsClick = { nav.navigate(Routes.NOTIFICATIONS) },
+                )
+            }
+            composable(
+                Routes.RESERVATIONS,
+                arguments = listOf(navArgument("choose") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { entry ->
+                var chooseFor by rememberSaveable { mutableStateOf(entry.arguments?.getString("choose")) }
+                var campsiteFor by rememberSaveable { mutableStateOf<String?>(null) } // set once a winner picks a campsite
+                ReservationsScreen(
+                    currentRole = vm.role,
+                    onRoleSwitch = { enterAs(it) },
+                    upcoming = vm.upcomingReservations,
+                    past = vm.pastReservations,
+                    offers = vm.bookingOffers,
+                    offerCampsite = vm::offerCampsite,
+                    campsite = vm::campsite,
+                    unreadNotifications = vm.unreadCount,
+                    onProfileClick = { nav.navigate(Routes.PROFILE) },
+                    onNotificationsClick = { nav.navigate(Routes.NOTIFICATIONS) },
+                    onMessageOwner = { nav.navigate(Routes.chat(it.campsiteId)) },
+                    onCancel = { vm.cancelReservation(it) { error -> toast(error ?: "Reservation cancelled") } },
+                    onChooseDates = { chooseFor = it.id },
+                    onDecline = { vm.declineOffer(it) { error -> toast(error ?: "Offer declined") } },
+                    onRate = { r, stars, review -> vm.rate(r, stars, review) { error -> toast(error ?: "Thanks for reviewing your stay") } },
+                )
+                chooseFor?.let { id ->
+                    val lottery = vm.bookingOffers.firstOrNull { it.id == id }
+                    // a multi-campsite win asks which campsite first; a single-campsite lottery skips that step
+                    val siteId = lottery?.let { campsiteFor ?: it.campsiteIds.singleOrNull() }
+                    val site = siteId?.let(vm::campsite)
+                    when {
+                        lottery == null -> { chooseFor = null; campsiteFor = null }
+                        siteId == null -> CampsitePickerDialog(
+                            lottery = lottery,
+                            campsite = vm::campsite,
+                            openStays = { vm.openCheckIns(lottery, it).size },
+                            onPick = { campsiteFor = it.campsiteId },
+                            onDismiss = { chooseFor = null },
+                        )
+                        site == null -> { chooseFor = null; campsiteFor = null }
+                        else -> ChooseDatesDialog(
+                            lottery = lottery, campsite = site, taken = vm.takenDates(site),
+                            onConfirm = { s, e ->
+                                vm.chooseDates(lottery, site.campsiteId, s, e) { error -> toast(error ?: "Dates confirmed") }
+                                chooseFor = null; campsiteFor = null
+                            },
+                            onDismiss = { chooseFor = null; campsiteFor = null },
+                        )
                     }
-                    CampsiteDetailsScreen(
-                        campsite = site,
-                        hostName = vm.ownerName(site.ownerId),
-                        lotteries = vm.lotteriesFor(id),
-                        campsiteName = { vm.campsite(it)?.name },
-                        userId = vm.deviceId,
-                        actions = LotteryActions(
-                            enter = { l -> vm.enterLottery(l) { error -> toast(error ?: "Entered ${l.name}") } },
-                            leave = { vm.leaveLottery(it) },
-                            joinWaitlist = { vm.joinWaitlist(it) { error -> toast(error ?: "Joined the waitlist") } },
-                            leaveWaitlist = { vm.leaveWaitlist(it); toast("Left the waitlist") },
-                        ),
-                        onBack = { nav.popBackStack() },
-                        onOpenMap = { openMap(site) },
-                        onOpenRules = { openRules(site) },
-                        onMessageHost = { nav.navigate(Routes.chat(id)) },
-                        onReviews = { nav.navigate(Routes.campsiteReviews(id)) },
-                        onLotteryDetails = { /* TODO: show the lottery's full details */ },
-                        initialTab = entry.arguments?.getInt("tab") ?: 0,
-                    )
-                }
-                composable(
-                    Routes.CAMPSITE_REVIEWS,
-                    arguments = listOf(navArgument("id") { type = NavType.StringType }),
-                ) { entry ->
-                    val id = entry.arguments?.getString("id").orEmpty()
-                    val site = vm.campsite(id) ?: return@composable
-                    CampsiteReviewsScreen(site, vm.reviewsFor(id), onBack = { nav.popBackStack() })
-                }
-                composable(Routes.PROFILE) {
-                    val entrant = vm.entrant ?: return@composable
-                    ProfileScreen(
-                        entrant = entrant,
-                        onPrefsChange = vm::updatePrefs,
-                        onBack = { nav.popBackStack() },
-                        onEditProfile = { nav.navigate(Routes.EDIT_PROFILE) },
-                        onDeleteProfile = {
-                            vm.deleteProfile()
-                            nav.navigate(Routes.WELCOME) { popUpTo(0) { inclusive = true } } // user is taken back to the welcome page after choosing to delete profile
-                        },
-                        onHelp = { /* TODO: open the help docs */ },
-                    )
-                }
-                composable(Routes.EDIT_PROFILE) {
-                    val entrant = vm.entrant ?: return@composable
-                    var saving by remember { mutableStateOf(false) }
-                    EditProfileScreen(
-                        entrant = entrant,
-                        saving = saving,
-                        onSave = { name, email, phone, image ->
-                            saving = true
-                            vm.updateProfile(
-                                name, email, phone, image,
-                                onSaved = {
-                                    toast("Profile updated")
-                                    nav.popBackStack(Routes.EDIT_PROFILE, inclusive = true)
-                                },
-                                onError = { message ->
-                                    saving = false
-                                    toast(message)
-                                },
-                            )
-                        },
-                        onCancel = { nav.popBackStack() },
-                    )
-                }
-                composable(Routes.CHATS) {
-                    ChatsScreen(
-                        chats = vm.chats(asOwner = false),
-                        participantName = { message ->
-                            vm.campsite(message.campsiteId)?.let { vm.lotteryOwnerName(it.ownerId) } ?: "Owner"
-                        },
-                        campsiteName = { vm.campsite(it)?.name.orEmpty() },
-                        onChat = { nav.navigate(Routes.chat(it.campsiteId)) },
-                        onBack = { nav.popBackStack() },
-                    )
-                }
-                composable(Routes.OWNER_CHATS) {
-                    ChatsScreen(
-                        chats = vm.chats(asOwner = true),
-                        participantName = { vm.entrantName(it.entrantId) },
-                        campsiteName = { vm.campsite(it)?.name.orEmpty() },
-                        onChat = { nav.navigate(Routes.ownerChat(it.campsiteId, it.entrantId)) },
-                        onBack = { nav.popBackStack() },
-                    )
-                }
-                composable(Routes.NOTIFICATIONS) {
-                    val notifications = vm.myNotifications
-                    NotificationsScreen(
-                        notifications = notifications,
-                        onBack = { nav.popBackStack() },
-                        onMarkAllRead = { vm.markRead(notifications) },
-                        onDownloadCsv = { downloadCsv(notifications) },
-                        onNotificationClick = { openNotification(it) },
-                    )
-                }
-                // TODO: to be moved from campsite page to reservations page
-                composable(Routes.CHAT, arguments = listOf(navArgument("campsiteId") { type = NavType.StringType })) { entry ->
-                    val id = entry.arguments?.getString("campsiteId").orEmpty()
-                    val site = vm.campsite(id) ?: return@composable
-                    ChatScreen(
-                        campsite = site,
-                        reservation = vm.upcomingReservations.firstOrNull { it.campsiteId == id },
-                        messages = vm.conversation(id, vm.deviceId),
-                        userId = vm.deviceId,
-                        onSend = { vm.sendMessage(id, vm.deviceId, it) },
-                        onBack = { nav.popBackStack() },
-                    )
-                }
-
-                composable(Routes.OWNER_CAMPSITES) {
-                    OwnerCampsitesScreen(
-                        currentRole = vm.role,
-                        onRoleSwitch = { enterAs(it) },
-                        onProfileClick = { nav.navigate(Routes.PROFILE) },
-                        campsites = vm.myCampsites,
-                        hasOngoingLottery = vm::hasOngoingLottery,
-                        bookedDates = vm::bookedDates,
-                        unread = vm.ownerUnreadCount,
-                        onNotifications = { nav.navigate(Routes.OWNER_NOTIFICATIONS) },
-                        onAdd = { nav.navigate(Routes.ownerCampsiteForm()) },
-                        onView = { nav.navigate(Routes.ownerCampsiteDetails(it.campsiteId)) },
-                        onEdit = { nav.navigate(Routes.ownerCampsiteForm(it.campsiteId)) },
-                    )
-                }
-                composable(Routes.OWNER_CAMPSITE_DETAILS, arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
-                    val id = e.arguments?.getString("id").orEmpty()
-                    val site = vm.campsite(id) ?: return@composable
-                    OwnerCampsiteDetailsScreen(
-                        campsite = site,
-                        bookedDates = vm.bookedDates(site),
-                        onBack = { nav.popBackStack() },
-                        onEdit = { nav.navigate(Routes.ownerCampsiteForm(id)) },
-                        onOpenMap = { openMap(site) },
-                        onOpenRules = { openRules(site) },
-                    )
-                }
-                composable(Routes.OWNER_CAMPSITE_FORM, arguments = listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null })) { e ->
-                    val id = e.arguments?.getString("id")
-                    var saving by remember { mutableStateOf(false) }
-                    CampsiteFormScreen(
-                        existing = id?.let(vm::campsite),
-                        saving = saving,
-                        onSave = { campsite ->
-                            saving = true
-                            vm.saveCampsite(
-                                campsite,
-                                onSaved = {
-                                    toast(if (id == null) "Campsite added" else "Changes saved")
-                                    // by route: the user may have already backed out while it saved
-                                    nav.popBackStack(Routes.OWNER_CAMPSITE_FORM, inclusive = true)
-                                },
-                                onError = { message ->
-                                    saving = false
-                                    toast(message)
-                                },
-                            )
-                        },
-                        onCancel = { nav.popBackStack() },
-                    )
-                }
-                composable(Routes.OWNER_RESERVATIONS) {
-                    OwnerReservationsScreen(
-                        currentRole = vm.role,
-                        onRoleSwitch = { enterAs(it) },
-                        onProfileClick = { nav.navigate(Routes.PROFILE) },
-                        reservations = vm.ownerReservations,
-                        campsite = vm::campsite,
-                        unread = vm.ownerUnreadCount,
-                        onNotifications = { nav.navigate(Routes.OWNER_NOTIFICATIONS) },
-                        onMessage = { nav.navigate(Routes.ownerChat(it.reservation.campsiteId, it.reservation.userId)) },
-                        onReject = { item, reason ->
-                            vm.rejectReservation(item, reason) { error -> toast(error ?: "Reservation rejected. ${item.guestName} was notified.") }
-                        },
-                    )
-                }
-                composable(Routes.OWNER_LOTTERIES) {
-                    OwnerLotteriesScreen(
-                        currentRole = vm.role,
-                        onRoleSwitch = { enterAs(it) },
-                        onProfileClick = { nav.navigate(Routes.PROFILE) },
-                        lotteries = vm.ownerLotteries,
-                        invites = vm.lotteryInvites,
-                        userId = vm.deviceId,
-                        myCampsites = vm.myCampsites,
-                        campsite = vm::campsite,
-                        entrantName = vm::entrantName,
-                        ownerName = vm::lotteryOwnerName,
-                        unread = vm.ownerUnreadCount,
-                        onNotifications = { nav.navigate(Routes.OWNER_NOTIFICATIONS) },
-                        onCreate = { nav.navigate(Routes.ownerLotteryForm()) },
-                        onUpdate = { nav.navigate(Routes.ownerLotteryForm(it.id)) },
-                        onNotifyWaitlist = { vm.notifyWaitlist(it); toast("Notified ${it.waitlist.size} waitlisted users") },
-                        onRunDraw = { vm.runDraw(it) { error -> toast(error ?: "Drawing now. Results will show in a few seconds.") } },
-                        onCancel = { l -> vm.cancelLottery(l) { error -> toast(error ?: "${l.name} was cancelled") } },
-                        shared = SharedLotteryActions(
-                            invite = { l, email -> vm.inviteOwner(l, email) { error -> toast(error ?: "Invite sent") } },
-                            respond = { l, accept ->
-                                vm.respondToInvite(l, accept) { error -> toast(error ?: if (accept) "Invite accepted. Add your campsites next." else "Invite declined") }
-                            },
-                            setMyCampsites = { l, ids -> vm.setMyLotteryCampsites(l, ids) { error -> toast(error ?: "Campsites updated") } },
-                            removeOwner = { l, ownerId ->
-                                vm.removeLotteryOwner(l, ownerId) { error -> toast(error ?: if (ownerId == vm.deviceId) "You left the lottery" else "Owner removed") }
-                            },
-                        ),
-                    )
-                }
-                composable(Routes.OWNER_LOTTERY_FORM, arguments = listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null })) { e ->
-                    val id = e.arguments?.getString("id")
-                    var saving by remember { mutableStateOf(false) }
-                    LotteryFormScreen(
-                        existing = id?.let { lid -> vm.ownerLotteries.firstOrNull { it.id == lid && it.isCreator(vm.deviceId) } },
-                        campsites = vm.myCampsites,
-                        saving = saving,
-                        onSave = { lottery ->
-                            if (id == null) {
-                                // new lotteries sync in the background, the server might not answer until we're back online
-                                vm.saveLottery(lottery) { error -> error?.let(::toast) }
-                                toast("Lottery created")
-                                nav.popBackStack()
-                            } else {
-                                saving = true
-                                vm.saveLottery(lottery) { error ->
-                                    saving = false
-                                    if (error != null) {
-                                        toast(error)
-                                    } else {
-                                        toast("Lottery updated")
-                                        // by route: the user may have already backed out while it saved
-                                        nav.popBackStack(Routes.OWNER_LOTTERY_FORM, inclusive = true)
-                                    }
-                                }
-                            }
-                        },
-                        onCancel = { nav.popBackStack() },
-                    )
-                }
-                composable(Routes.OWNER_NOTIFICATIONS) {
-                    val received = vm.ownerReceived
-                    OwnerNotificationsScreen(
-                        received = received, sent = vm.ownerSent,
-                        onBack = { nav.popBackStack() },
-                        onMarkAllRead = { vm.markRead(received) },
-                        onDownloadCsv = { downloadCsv(vm.ownerSent) },
-                        // the sent tab lists entrants' notifications, which still open owner screens
-                        onClick = { openNotification(it, asOwner = true) },
-                    )
-                }
-                composable(
-                    Routes.OWNER_CHAT,
-                    arguments = listOf(navArgument("campsiteId") { type = NavType.StringType }, navArgument("entrantId") { type = NavType.StringType }),
-                ) { e ->
-                    val campsiteId = e.arguments?.getString("campsiteId").orEmpty()
-                    val entrantId = e.arguments?.getString("entrantId").orEmpty()
-                    val site = vm.campsite(campsiteId) ?: return@composable
-                    OwnerChatScreen(
-                        guestName = vm.entrantName(entrantId),
-                        campsite = site,
-                        reservation = vm.ownerReservations.map { it.reservation }
-                            .filter { it.campsiteId == campsiteId && it.userId == entrantId }.maxByOrNull { it.checkIn },
-                        messages = vm.conversation(campsiteId, entrantId),
-                        userId = vm.deviceId,
-                        onSend = { vm.sendMessage(campsiteId, entrantId, it) },
-                        onBack = { nav.popBackStack() },
-                    )
-                }
-
-                composable(Routes.ADMIN) {
-                    AdminDashboardScreen(
-                        onCampsites = { nav.navigate(Routes.ADMIN_CAMPSITES) },
-                        onUsers = { nav.navigate(Routes.ADMIN_USERS) },
-                        onImages = { nav.navigate(Routes.ADMIN_IMAGES) },
-                        onLogs = { nav.navigate(Routes.ADMIN_LOGS) },
-                        onReviews = { nav.navigate(Routes.ADMIN_REVIEWS) },
-                        onReports = { nav.navigate(Routes.ADMIN_REPORTS) },
-                        onSpoofUser = { enterAs(Role.User); toast("Using your admin profile as a camper") },
-                        onSpoofOwner = { enterAs(Role.Owner); toast("Using your admin profile as a campsite owner") },
-                    )
-                }
-                composable(Routes.ADMIN_CAMPSITES) {
-                    AdminCampsitesScreen(
-                        campsites = vm.campsites,
-                        ownerName = vm::ownerName,
-                        onBack = { nav.popBackStack() },
-                        onView = { nav.navigate(Routes.campsite(it.campsiteId)) },
-                        onDelete = { campsite -> vm.deleteCampsite(campsite) { error -> toast(error ?: "${campsite.name} deleted") } },
-                    )
-                }
-                composable(Routes.ADMIN_USERS) {
-                    AdminUsersScreen(vm.managedUsers, onBack = { nav.popBackStack() }, onDelete = { user -> vm.deleteUser(user) { error -> toast(error ?: "${user.name} deleted") } })
-                }
-                composable(Routes.ADMIN_IMAGES) {
-                    AdminImagesScreen(vm.campsitesWithImages, vm::ownerName, onBack = { nav.popBackStack() }, onDelete = { campsite -> vm.deleteImage(campsite) { error -> toast(error ?: "Image deleted") } })
-                }
-                composable(Routes.ADMIN_REVIEWS) {
-                    com.example.cortex_camping.ui.screens.admin.AdminReviewsScreen(
-                        reservations = vm.ratedReservations,
-                        campsite = vm::campsite,
-                        entrantName = vm::entrantName,
-                        onBack = { nav.popBackStack() },
-                        onDelete = { reservation ->
-                            vm.deleteReview(reservation) { error -> toast(error ?: "Review removed") }
-                        },
-                    )
-                }
-                composable(Routes.ADMIN_LOGS) { AdminLogsScreen(vm.communicationLogs, onBack = { nav.popBackStack() }) }
-                composable(Routes.ADMIN_REPORTS) {
-                    AdminReportsRoute(
-                        authorName = vm::trailAuthorName,
-                        onBack = { nav.popBackStack() },
-                        onViewClip = { nav.navigate(Routes.trailside(it)) },
-                        onMessage = ::toast,
-                    )
                 }
             }
+            composable(Routes.LOTTERIES) {
+                LotteriesScreen(
+                    currentRole = vm.role,
+                    onRoleSwitch = { enterAs(it) },
+                    lotteries = vm.myLotteries,
+                    userId = vm.deviceId,
+                    campsite = vm::campsite,
+                    unreadNotifications = vm.unreadCount,
+                    onProfileClick = { nav.navigate(Routes.PROFILE) },
+                    onNotificationsClick = { nav.navigate(Routes.NOTIFICATIONS) },
+                    onLeave = { vm.leaveLottery(it); toast("You left the lottery") },
+                )
+            }
+            composable(
+                Routes.TRAILSIDE,
+                arguments = listOf(navArgument(TrailShareLink.CLIP_ARG) { type = NavType.StringType; nullable = true; defaultValue = null }),
+                deepLinks = listOf(navDeepLink { uriPattern = TrailShareLink.URI_PATTERN }),
+            ) { entry ->
+                TrailsideRoute(
+                    userId = vm.deviceId,
+                    isAdmin = vm.role == Role.Admin,
+                    focusClipId = entry.arguments?.getString(TrailShareLink.CLIP_ARG),
+                    campsiteName = { vm.campsite(it)?.name },
+                    authorName = vm::trailAuthorName,
+                    onOpenCampsite = { nav.navigate(Routes.campsite(it)) },
+                    onPost = { nav.navigate(Routes.TRAILSIDE_POST) },
+                    onMyClips = { nav.navigate(Routes.TRAILSIDE_MINE) },
+                    onMessage = ::toast,
+                )
+            }
+            composable(Routes.TRAILSIDE_POST) {
+                TrailPostRoute(
+                    userId = vm.deviceId,
+                    campsites = vm.campsites,
+                    onPosted = { nav.popBackStack() },
+                    onBack = { nav.popBackStack() },
+                    onMessage = ::toast,
+                )
+            }
+            composable(Routes.TRAILSIDE_MINE) {
+                MyClipsRoute(
+                    userId = vm.deviceId,
+                    authorName = vm.trailAuthorName(vm.deviceId),
+                    onPost = { nav.navigate(Routes.TRAILSIDE_POST) },
+                    onBack = { nav.popBackStack() },
+                    onMessage = ::toast,
+                )
+            }
+            composable(
+                Routes.CAMPSITE,
+                arguments = listOf(
+                    navArgument("id") { type = NavType.StringType },
+                    navArgument("tab") { type = NavType.IntType; defaultValue = 0 },
+                ),
+                deepLinks = listOf(navDeepLink { uriPattern = "cortexcamping://campsite/{id}" }),
+            ) { entry ->
+                val id = entry.arguments?.getString("id").orEmpty()
+                val site = vm.campsite(id)
+                if (site == null) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    return@composable
+                }
+                CampsiteDetailsScreen(
+                    campsite = site,
+                    hostName = vm.ownerName(site.ownerId),
+                    lotteries = vm.lotteriesFor(id),
+                    campsiteName = { vm.campsite(it)?.name },
+                    userId = vm.deviceId,
+                    actions = LotteryActions(
+                        enter = { l -> vm.enterLottery(l) { error -> toast(error ?: "Entered ${l.name}") } },
+                        leave = { vm.leaveLottery(it) },
+                        joinWaitlist = { vm.joinWaitlist(it) { error -> toast(error ?: "Joined the waitlist") } },
+                        leaveWaitlist = { vm.leaveWaitlist(it); toast("Left the waitlist") },
+                    ),
+                    onBack = { nav.popBackStack() },
+                    onOpenMap = { openMap(site) },
+                    onOpenRules = { openRules(site) },
+                    onMessageHost = { nav.navigate(Routes.chat(id)) },
+                    onReviews = { nav.navigate(Routes.campsiteReviews(id)) },
+                    onLotteryDetails = { /* TODO: show the lottery's full details */ },
+                    initialTab = entry.arguments?.getInt("tab") ?: 0,
+                )
+            }
+            composable(
+                Routes.CAMPSITE_REVIEWS,
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+            ) { entry ->
+                val id = entry.arguments?.getString("id").orEmpty()
+                val site = vm.campsite(id) ?: return@composable
+                CampsiteReviewsScreen(site, vm.reviewsFor(id), onBack = { nav.popBackStack() })
+            }
+            composable(Routes.PROFILE) {
+                val entrant = vm.entrant ?: return@composable
+                var showHelp by remember {mutableStateOf(false)}
+                ProfileScreen(
+                    entrant = entrant,
+                    onPrefsChange = vm::updatePrefs,
+                    onBack = { nav.popBackStack() },
+                    onEditProfile = { nav.navigate(Routes.EDIT_PROFILE) },
+                    onDeleteProfile = {
+                        vm.deleteProfile()
+                        nav.navigate(Routes.WELCOME) { popUpTo(0) { inclusive = true } } // user is taken back to the welcome page after choosing to delete profile
+                    },
+                    onHelp = { showHelp = true },
+                )
+
+                if (showHelp) {
+                    HelpDocsDialog(onDismiss = { showHelp = false })
+                }
+            }
+            composable(Routes.EDIT_PROFILE) {
+                val entrant = vm.entrant ?: return@composable
+                var saving by remember { mutableStateOf(false) }
+                EditProfileScreen(
+                    entrant = entrant,
+                    saving = saving,
+                    onSave = { name, email, phone, image ->
+                        saving = true
+                        vm.updateProfile(
+                            name, email, phone, image,
+                            onSaved = {
+                                toast("Profile updated")
+                                nav.popBackStack(Routes.EDIT_PROFILE, inclusive = true)
+                            },
+                            onError = { message ->
+                                saving = false
+                                toast(message)
+                            },
+                        )
+                    },
+                    onCancel = { nav.popBackStack() },
+                )
+            }
+            composable(Routes.CHATS) {
+                ChatsScreen(
+                    chats = vm.chats(asOwner = false),
+                    participantName = { message ->
+                        vm.campsite(message.campsiteId)?.let { vm.lotteryOwnerName(it.ownerId) } ?: "Owner"
+                    },
+                    campsiteName = { vm.campsite(it)?.name.orEmpty() },
+                    onChat = { nav.navigate(Routes.chat(it.campsiteId)) },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable(Routes.OWNER_CHATS) {
+                ChatsScreen(
+                    chats = vm.chats(asOwner = true),
+                    participantName = { vm.entrantName(it.entrantId) },
+                    campsiteName = { vm.campsite(it)?.name.orEmpty() },
+                    onChat = { nav.navigate(Routes.ownerChat(it.campsiteId, it.entrantId)) },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable(Routes.NOTIFICATIONS) {
+                val notifications = vm.myNotifications
+                NotificationsScreen(
+                    notifications = notifications,
+                    onBack = { nav.popBackStack() },
+                    onMarkAllRead = { vm.markRead(notifications) },
+                    onDownloadCsv = { downloadCsv(notifications) },
+                    onNotificationClick = { openNotification(it) },
+                )
+            }
+            // TODO: to be moved from campsite page to reservations page
+            composable(Routes.CHAT, arguments = listOf(navArgument("campsiteId") { type = NavType.StringType })) { entry ->
+                val id = entry.arguments?.getString("campsiteId").orEmpty()
+                val site = vm.campsite(id) ?: return@composable
+                ChatScreen(
+                    campsite = site,
+                    reservation = vm.upcomingReservations.firstOrNull { it.campsiteId == id },
+                    messages = vm.conversation(id, vm.deviceId),
+                    userId = vm.deviceId,
+                    onSend = { vm.sendMessage(id, vm.deviceId, it) },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+
+            composable(Routes.OWNER_CAMPSITES) {
+                OwnerCampsitesScreen(
+                    currentRole = vm.role,
+                    onRoleSwitch = { enterAs(it) },
+                    onProfileClick = { nav.navigate(Routes.PROFILE) },
+                    campsites = vm.myCampsites,
+                    hasOngoingLottery = vm::hasOngoingLottery,
+                    bookedDates = vm::bookedDates,
+                    unread = vm.ownerUnreadCount,
+                    onNotifications = { nav.navigate(Routes.OWNER_NOTIFICATIONS) },
+                    onAdd = { nav.navigate(Routes.ownerCampsiteForm()) },
+                    onView = { nav.navigate(Routes.ownerCampsiteDetails(it.campsiteId)) },
+                    onEdit = { nav.navigate(Routes.ownerCampsiteForm(it.campsiteId)) },
+                )
+            }
+            composable(Routes.OWNER_CAMPSITE_DETAILS, arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
+                val id = e.arguments?.getString("id").orEmpty()
+                val site = vm.campsite(id) ?: return@composable
+                OwnerCampsiteDetailsScreen(
+                    campsite = site,
+                    bookedDates = vm.bookedDates(site),
+                    onBack = { nav.popBackStack() },
+                    onEdit = { nav.navigate(Routes.ownerCampsiteForm(id)) },
+                    onOpenMap = { openMap(site) },
+                    onOpenRules = { openRules(site) },
+                )
+            }
+            composable(Routes.OWNER_CAMPSITE_FORM, arguments = listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null })) { e ->
+                val id = e.arguments?.getString("id")
+                var saving by remember { mutableStateOf(false) }
+                CampsiteFormScreen(
+                    existing = id?.let(vm::campsite),
+                    saving = saving,
+                    onSave = { campsite ->
+                        saving = true
+                        vm.saveCampsite(
+                            campsite,
+                            onSaved = {
+                                toast(if (id == null) "Campsite added" else "Changes saved")
+                                // by route: the user may have already backed out while it saved
+                                nav.popBackStack(Routes.OWNER_CAMPSITE_FORM, inclusive = true)
+                            },
+                            onError = { message ->
+                                saving = false
+                                toast(message)
+                            },
+                        )
+                    },
+                    onCancel = { nav.popBackStack() },
+                )
+            }
+            composable(Routes.OWNER_RESERVATIONS) {
+                OwnerReservationsScreen(
+                    currentRole = vm.role,
+                    onRoleSwitch = { enterAs(it) },
+                    onProfileClick = { nav.navigate(Routes.PROFILE) },
+                    reservations = vm.ownerReservations,
+                    campsite = vm::campsite,
+                    unread = vm.ownerUnreadCount,
+                    onNotifications = { nav.navigate(Routes.OWNER_NOTIFICATIONS) },
+                    onMessage = { nav.navigate(Routes.ownerChat(it.reservation.campsiteId, it.reservation.userId)) },
+                    onReject = { item, reason ->
+                        vm.rejectReservation(item, reason) { error -> toast(error ?: "Reservation rejected. ${item.guestName} was notified.") }
+                    },
+                )
+            }
+            composable(Routes.OWNER_LOTTERIES) {
+                OwnerLotteriesScreen(
+                    currentRole = vm.role,
+                    onRoleSwitch = { enterAs(it) },
+                    onProfileClick = { nav.navigate(Routes.PROFILE) },
+                    lotteries = vm.ownerLotteries,
+                    invites = vm.lotteryInvites,
+                    userId = vm.deviceId,
+                    myCampsites = vm.myCampsites,
+                    campsite = vm::campsite,
+                    entrantName = vm::entrantName,
+                    ownerName = vm::lotteryOwnerName,
+                    unread = vm.ownerUnreadCount,
+                    onNotifications = { nav.navigate(Routes.OWNER_NOTIFICATIONS) },
+                    onCreate = { nav.navigate(Routes.ownerLotteryForm()) },
+                    onUpdate = { nav.navigate(Routes.ownerLotteryForm(it.id)) },
+                    onNotifyWaitlist = { vm.notifyWaitlist(it); toast("Notified ${it.waitlist.size} waitlisted users") },
+                    onRunDraw = { vm.runDraw(it) { error -> toast(error ?: "Drawing now. Results will show in a few seconds.") } },
+                    onCancel = { l -> vm.cancelLottery(l) { error -> toast(error ?: "${l.name} was cancelled") } },
+                    shared = SharedLotteryActions(
+                        invite = { l, email -> vm.inviteOwner(l, email) { error -> toast(error ?: "Invite sent") } },
+                        respond = { l, accept ->
+                            vm.respondToInvite(l, accept) { error -> toast(error ?: if (accept) "Invite accepted. Add your campsites next." else "Invite declined") }
+                        },
+                        setMyCampsites = { l, ids -> vm.setMyLotteryCampsites(l, ids) { error -> toast(error ?: "Campsites updated") } },
+                        removeOwner = { l, ownerId ->
+                            vm.removeLotteryOwner(l, ownerId) { error -> toast(error ?: if (ownerId == vm.deviceId) "You left the lottery" else "Owner removed") }
+                        },
+                    ),
+                )
+            }
+            composable(Routes.OWNER_LOTTERY_FORM, arguments = listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null })) { e ->
+                val id = e.arguments?.getString("id")
+                var saving by remember { mutableStateOf(false) }
+                LotteryFormScreen(
+                    existing = id?.let { lid -> vm.ownerLotteries.firstOrNull { it.id == lid && it.isCreator(vm.deviceId) } },
+                    campsites = vm.myCampsites,
+                    saving = saving,
+                    onSave = { lottery ->
+                        if (id == null) {
+                            // new lotteries sync in the background, the server might not answer until we're back online
+                            vm.saveLottery(lottery) { error -> error?.let(::toast) }
+                            toast("Lottery created")
+                            nav.popBackStack()
+                        } else {
+                            saving = true
+                            vm.saveLottery(lottery) { error ->
+                                saving = false
+                                if (error != null) {
+                                    toast(error)
+                                } else {
+                                    toast("Lottery updated")
+                                    // by route: the user may have already backed out while it saved
+                                    nav.popBackStack(Routes.OWNER_LOTTERY_FORM, inclusive = true)
+                                }
+                            }
+                        }
+                    },
+                    onCancel = { nav.popBackStack() },
+                )
+            }
+            composable(Routes.OWNER_NOTIFICATIONS) {
+                val received = vm.ownerReceived
+                OwnerNotificationsScreen(
+                    received = received, sent = vm.ownerSent,
+                    onBack = { nav.popBackStack() },
+                    onMarkAllRead = { vm.markRead(received) },
+                    onDownloadCsv = { downloadCsv(vm.ownerSent) },
+                    // the sent tab lists entrants' notifications, which still open owner screens
+                    onClick = { openNotification(it, asOwner = true) },
+                )
+            }
+            composable(
+                Routes.OWNER_CHAT,
+                arguments = listOf(navArgument("campsiteId") { type = NavType.StringType }, navArgument("entrantId") { type = NavType.StringType }),
+            ) { e ->
+                val campsiteId = e.arguments?.getString("campsiteId").orEmpty()
+                val entrantId = e.arguments?.getString("entrantId").orEmpty()
+                val site = vm.campsite(campsiteId) ?: return@composable
+                OwnerChatScreen(
+                    guestName = vm.entrantName(entrantId),
+                    campsite = site,
+                    reservation = vm.ownerReservations.map { it.reservation }
+                        .filter { it.campsiteId == campsiteId && it.userId == entrantId }.maxByOrNull { it.checkIn },
+                    messages = vm.conversation(campsiteId, entrantId),
+                    userId = vm.deviceId,
+                    onSend = { vm.sendMessage(campsiteId, entrantId, it) },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+
+            composable(Routes.ADMIN) {
+                AdminDashboardScreen(
+                    onCampsites = { nav.navigate(Routes.ADMIN_CAMPSITES) },
+                    onUsers = { nav.navigate(Routes.ADMIN_USERS) },
+                    onImages = { nav.navigate(Routes.ADMIN_IMAGES) },
+                    onLogs = { nav.navigate(Routes.ADMIN_LOGS) },
+                    onReviews = { nav.navigate(Routes.ADMIN_REVIEWS) },
+                    onReports = { nav.navigate(Routes.ADMIN_REPORTS) },
+                    onSpoofUser = { enterAs(Role.User); toast("Using your admin profile as a camper") },
+                    onSpoofOwner = { enterAs(Role.Owner); toast("Using your admin profile as a campsite owner") },
+                )
+            }
+            composable(Routes.ADMIN_CAMPSITES) {
+                AdminCampsitesScreen(
+                    campsites = vm.campsites,
+                    ownerName = vm::ownerName,
+                    onBack = { nav.popBackStack() },
+                    onView = { nav.navigate(Routes.campsite(it.campsiteId)) },
+                    onDelete = { campsite -> vm.deleteCampsite(campsite) { error -> toast(error ?: "${campsite.name} deleted") } },
+                )
+            }
+            composable(Routes.ADMIN_USERS) {
+                AdminUsersScreen(vm.managedUsers, onBack = { nav.popBackStack() }, onDelete = { user -> vm.deleteUser(user) { error -> toast(error ?: "${user.name} deleted") } })
+            }
+            composable(Routes.ADMIN_IMAGES) {
+                AdminImagesScreen(vm.campsitesWithImages, vm::ownerName, onBack = { nav.popBackStack() }, onDelete = { campsite -> vm.deleteImage(campsite) { error -> toast(error ?: "Image deleted") } })
+            }
+            composable(Routes.ADMIN_REVIEWS) {
+                com.example.cortex_camping.ui.screens.admin.AdminReviewsScreen(
+                    reservations = vm.ratedReservations,
+                    campsite = vm::campsite,
+                    entrantName = vm::entrantName,
+                    onBack = { nav.popBackStack() },
+                    onDelete = { reservation ->
+                        vm.deleteReview(reservation) { error -> toast(error ?: "Rating removed") }
+                    },
+                )
+            }
+            composable(Routes.ADMIN_REPORTS) {
+                AdminReportsRoute(
+                    authorName = vm::trailAuthorName,
+                    onBack = { nav.popBackStack() },
+                    onViewClip = { nav.navigate(Routes.trailside(it)) },
+                    onMessage = ::toast,
+                )
+            }
+            composable(Routes.ADMIN_LOGS) { AdminLogsScreen(vm.communicationLogs, onBack = { nav.popBackStack() }) }
         }
+      }
     }
     rulesSite?.let { site ->
         CampsiteRulesDialog(site.name, site.rules, onDismiss = { rulesSite = null })
@@ -880,6 +884,11 @@ fun CortexApp(
             onDismiss = { showRolePicker = false },
         )
     }
+}
+
+@Composable
+fun HelpDocsDialog(onDismiss: () -> Unit) {
+    TODO("Not yet implemented")
 }
 
 // shown to winners of a lottery that covers several campsites: pick the one you want, the rest are released
