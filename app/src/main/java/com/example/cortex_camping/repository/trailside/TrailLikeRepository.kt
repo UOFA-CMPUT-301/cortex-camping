@@ -6,12 +6,28 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.firestore
 
+/** Tracks which Trailside clips a user has liked. */
 interface TrailLikeRepository {
+    /** IDs of every clip the user has liked. */
     val likedClipIds: Set<String>
+
+    /**
+     * Likes or unlikes a clip and updates its like count. Does nothing if it's already in that state.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun setLiked(clipId: String, liked: Boolean, onResult: (String?) -> Unit = {})
+
+    /** Stops listening. */
     fun close()
 }
 
+/**
+ * [TrailLikeRepository] backed by the "trailLikes" Firestore collection, with one document per
+ * clip and user.
+ *
+ * @param userId the user whose likes are tracked
+ */
 class FirestoreTrailLikeRepository(private val userId: String) : TrailLikeRepository {
     private val db = Firebase.firestore
     private val likesRef = db.collection(COLLECTION)
@@ -51,6 +67,7 @@ class FirestoreTrailLikeRepository(private val userId: String) : TrailLikeReposi
     override fun close() = registration.remove()
 
     companion object {
+        /** The Firestore collection likes are stored in. */
         const val COLLECTION = "trailLikes"
     }
 }

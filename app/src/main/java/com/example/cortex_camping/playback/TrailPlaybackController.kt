@@ -16,6 +16,10 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.example.cortex_camping.model.trailside.TrailClip
 
+/**
+ * Plays Trailside clips one at a time on a single looping [ExoPlayer], and exposes its state
+ * to Compose. Call [release] when done.
+ */
 @OptIn(UnstableApi::class)
 class TrailPlaybackController(context: Context) {
     // Reading through the disk cache means loops and replays don't download the clip again.
@@ -28,18 +32,25 @@ class TrailPlaybackController(context: Context) {
     private var onLoop: (() -> Unit)? = null
     private var inBackground = false
 
+    /** The clip loaded in the player, or null before the first [play]. */
     var currentClipId by mutableStateOf<String?>(null)
         private set
+    /** True if the user paused playback. */
     var isPausedByUser by mutableStateOf(false)
         private set
+    /** True if the sound is off. */
     var isMuted by mutableStateOf(false)
         private set
+    /** True while the player is waiting for data. */
     var isBuffering by mutableStateOf(false)
         private set
+    /** True if the current clip failed to play. */
     var hasError by mutableStateOf(false)
         private set
+    /** True once the current clip's first frame has been drawn. */
     var hasFirstFrame by mutableStateOf(false)
         private set
+    /** Width / height of the current clip, 0 until it's known. */
     var videoAspectRatio by mutableStateOf(0f)
         private set
 
@@ -75,6 +86,12 @@ class TrailPlaybackController(context: Context) {
         player.addListener(listener)
     }
 
+    /**
+     * Plays [clip], loading it first if it isn't the current clip.
+     *
+     * @param clip the clip to play
+     * @param onLoop called every time the clip loops back to the start
+     */
     fun play(clip: TrailClip, onLoop: () -> Unit = {}) {
         this.onLoop = onLoop
         if (clip.id != currentClipId) {
@@ -100,40 +117,48 @@ class TrailPlaybackController(context: Context) {
         preloader.preload(clips)
     }
 
+    /** Pauses or resumes playback. */
     fun togglePause() {
         isPausedByUser = !isPausedByUser
         updatePlayWhenReady()
     }
 
+    /** Turns the sound off or on. */
     fun toggleMute() {
         isMuted = !isMuted
         player.volume = if (isMuted) 0f else 1f
     }
 
+    /** Tries to play the current clip again after an error. */
     fun retry() {
         hasError = false
         player.prepare()
         updatePlayWhenReady()
     }
 
+    /** Pauses while the app is in the background. */
     fun onAppBackgrounded() {
         inBackground = true
         updatePlayWhenReady()
     }
 
+    /** Resumes when the app comes back, unless the user paused. */
     fun onAppForegrounded() {
         inBackground = false
         updatePlayWhenReady()
     }
 
+    /** Shows the player in [view]. */
     fun attach(view: PlayerView) {
         view.player = player
     }
 
+    /** Removes the player from [view], if it's still showing it. */
     fun detach(view: PlayerView) {
         if (view.player === player) view.player = null
     }
 
+    /** Frees the player. The controller can't be used afterwards. */
     fun release() {
         onLoop = null
         player.removeListener(listener)

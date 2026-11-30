@@ -27,13 +27,25 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.io.File
 
+/** Where posting a clip is up to. */
 sealed interface PostStage {
+    /** Not posting. */
     data object Idle : PostStage
+    /** Compressing the video; [progress] goes from 0 to 1. */
     data class Compressing(val progress: Float) : PostStage
+    /** Uploading the video; [progress] goes from 0 to 1. */
     data class Uploading(val progress: Float) : PostStage
+    /** Saving the clip to the feed. */
     data object Saving : PostStage
 }
 
+/**
+ * Posts a new Trailside clip: checks the picked video, compresses it if needed, uploads it
+ * and saves the clip. Uploads keep going if the screen is closed.
+ *
+ * @param userId the user posting
+ * @param compressor shrinks videos that are too big
+ */
 class TrailPostViewModel(
     application: Application,
     private val userId: String,
@@ -42,21 +54,28 @@ class TrailPostViewModel(
     private val compressor: VideoCompressor = VideoCompressor(application),
 ) : AndroidViewModel(application) {
 
+    /** The picked video, or null if none has been picked. */
     var video by mutableStateOf<Uri?>(null)
         private set
+    /** Details of [video], or null while it's being read. */
     var videoInfo by mutableStateOf<VideoInfo?>(null)
         private set
+    /** Why [video] can't be posted, or null if it can. */
     var videoError by mutableStateOf<String?>(null)
         private set
+    /** Where posting is up to. */
     var stage by mutableStateOf<PostStage>(PostStage.Idle)
         private set
 
+    /** True while a clip is being posted. */
     val isPosting: Boolean
         get() = stage != PostStage.Idle
 
+    /** True if a readable, valid video is picked and nothing is posting. */
     val canPost: Boolean
         get() = !isPosting && video != null && videoInfo != null && videoError == null
 
+    /** Picks a video and checks whether it can be posted, setting [videoInfo] and [videoError]. */
     fun selectVideo(uri: Uri) {
         video = uri
         videoInfo = null
@@ -75,6 +94,15 @@ class TrailPostViewModel(
         }
     }
 
+    /**
+     * Compresses (if needed), uploads and saves the picked video as a clip. If saving fails, the
+     * uploaded files are deleted.
+     *
+     * @param caption the caption
+     * @param campsiteId the campsite to tag, or null for none
+     * @param tagsInput the tags as typed, see [TrailClip.parseTags]
+     * @param onResult gets null on success, or an error message
+     */
     fun post(caption: String, campsiteId: String?, tagsInput: String, onResult: (String?) -> Unit) {
         val uri = video ?: return onResult("Choose a video first.")
         val info = videoInfo ?: return onResult("Still reading the video.")
@@ -113,8 +141,15 @@ class TrailPostViewModel(
         }
     }
 
+    /** The file to upload, and the compressed temp [file] to delete afterwards if there is one. */
     private data class Upload(val uri: Uri, val mimeType: String, val file: File? = null)
 
+    /**
+     * Compresses the video if it needs it. If compression fails, the original is used as long as
+     * it's small enough to post.
+     *
+     * @throws IllegalStateException if the video is still too big to post
+     */
     private suspend fun prepareUpload(uri: Uri, info: VideoInfo): Upload {
         if (!compressor.needsCompression(info)) return Upload(uri, info.mimeType)
         stage = PostStage.Compressing(0f)
@@ -142,8 +177,10 @@ class TrailPostViewModel(
     companion object {
         private const val TAG = "TrailPostViewModel"
         private const val MP4 = "video/mp4"
+        /** Outlives the view model so an upload keeps going after the screen is closed. */
         private val uploads = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+        /** Creates the view model for [userId] with its Firebase repositories. */
         fun factory(userId: String): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 TrailPostViewModel(

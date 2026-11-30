@@ -43,7 +43,14 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
-/** Figma frame "Choose dates dialog" */
+/**
+ * Lets a lottery winner pick their stay at a campsite. The stay must be exactly the lottery's
+ * number of nights, inside both the lottery's stay window and the campsite's availability, and
+ * the camper must agree to the campsite's rules. Figma frame "Choose dates dialog".
+ *
+ * @param taken nights that can't be booked
+ * @param onConfirm called with the check-in and check-out dates
+ */
 @Composable
 fun ChooseDatesDialog(
     lottery: Lottery,

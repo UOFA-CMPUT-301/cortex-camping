@@ -88,11 +88,19 @@ class TrailVideoPreloader private constructor(context: Context) {
         @Volatile
         private var instance: TrailVideoPreloader? = null
 
+        /** The process-wide preloader, created on first use. */
         fun get(context: Context): TrailVideoPreloader =
             instance ?: synchronized(this) {
                 instance ?: TrailVideoPreloader(context.applicationContext).also { instance = it }
             }
 
+        /**
+         * The clips after [currentIndex] to preload.
+         *
+         * @param clips the feed
+         * @param currentIndex the clip being watched, or -1 for none
+         * @param ahead how many clips to return
+         */
         fun upcoming(clips: List<TrailClip>, currentIndex: Int, ahead: Int = CLIPS_AHEAD): List<TrailClip> {
             if (currentIndex < 0 || ahead <= 0) return emptyList()
             return clips.drop(currentIndex + 1).take(ahead)

@@ -8,15 +8,26 @@ import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
 import java.time.LocalDate
 
+/**
+ * Keeps a live list of every campsite in Firestore and saves campsites, converting them to and
+ * from Firestore documents.
+ */
 class CampsiteRepository {
     private val db = Firebase.firestore
     private val campsitesRef = db.collection("campsite")
     private val _campsites = mutableStateListOf<Campsite>()
 
+    /** Every campsite, kept up to date from Firestore. */
     val campsites: List<Campsite>
         get() = _campsites
 
-    /** Updates the local list immediately; [onResult] gets null once the server has the write, or the error. */
+    /**
+     * Creates or overwrites a campsite. A blank [Campsite.campsiteId] gets a new ID. The local
+     * list is updated immediately.
+     *
+     * @param campsite the campsite to save
+     * @param onResult gets null once the server has the write, or the error
+     */
     fun addCampsite(campsite: Campsite, onResult: (Exception?) -> Unit = {}) {
         val id = campsite.campsiteId.ifBlank { campsitesRef.document().id }
         val campsiteWithId = campsite.copy(campsiteId = id)
@@ -37,10 +48,17 @@ class CampsiteRepository {
             }
     }
 
+    /** Saves changes to an existing campsite. */
     fun editCampsite(campsite: Campsite) {
         addCampsite(campsite)
     }
 
+    /**
+     * Fetches every campsite listed by an owner.
+     *
+     * @param ownerId the owner whose campsites to fetch
+     * @param onResult gets the campsites, or an empty list if the fetch failed
+     */
     fun getCampsitesByOwner(
         ownerId: String,
         onResult: (List<Campsite>) -> Unit
@@ -59,6 +77,7 @@ class CampsiteRepository {
             }
     }
 
+    /** Converts a campsite to a Firestore document; dates are stored as ISO strings. */
     private fun campsiteToMap(campsite: Campsite): Map<String, Any?> {
         return mapOf(
             "ownerId" to campsite.ownerId,
@@ -81,6 +100,12 @@ class CampsiteRepository {
         )
     }
 
+    /**
+     * Reads a campsite from a Firestore document, using defaults for missing or malformed fields.
+     *
+     * @param id the document ID, used as the campsite ID so edits and deletions target this document
+     * @param data the document's fields
+     */
     private fun documentToCampsite(id: String, data: Map<String, Any?>): Campsite {
         val availMap = data["availability"] as? Map<*, *>
         val availFrom = (availMap?.get("availableFrom") as? String)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()
@@ -91,7 +116,6 @@ class CampsiteRepository {
 
         return Campsite(
             ownerId = data["ownerId"] as? String ?: "",
-            // Use the document path so edits and deletions target the record we read.
             campsiteId = id,
             name = data["name"] as? String ?: "",
             description = data["description"] as? String ?: "",

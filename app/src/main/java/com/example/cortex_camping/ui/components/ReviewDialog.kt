@@ -14,6 +14,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.example.cortex_camping.model.CampsiteRating
 
+/**
+ * Lets the camper pick 1 to 5 stars and optionally write a review of their stay.
+ *
+ * @param campsiteName shown in the title
+ * @param initialStars the stars to start with, 0 for none
+ * @param initialText the review to start with
+ * @param onSubmit called with the stars and review text
+ */
 @Composable
 fun ReviewDialog(
     campsiteName: String,

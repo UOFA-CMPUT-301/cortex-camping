@@ -1,14 +1,10 @@
 package com.example.cortex_camping.model
 
-/*
-This file is going to hold our Campsite tags.
-- Entrants may use Tags to easily filter for desired campsites.
-- CampsiteOwners may use Tags to label their campsites correctly so Entrants
-can find them more easily.
-
-This feature isn't in our requirements so we'll probably work on this later.
-*/
-
+/**
+ * Predefined tags owners can use to label their campsites so entrants can filter for them.
+ *
+ * @property label the text shown for the tag
+ */
 enum class CampsiteTag (
     val label: String
 ) {

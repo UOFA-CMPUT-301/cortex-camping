@@ -1,10 +1,3 @@
-/*
- * TrailsideAuthorTest.kt
- *
- * Unit tests for managing your own Trailside clips: only the author can edit (#124)
- * or delete (#123) a clip, and an edited caption must fit the limit.
- */
-
 package com.example.cortex_camping
 
 import com.example.cortex_camping.model.trailside.TrailClip
@@ -14,6 +7,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * Unit tests for managing your own Trailside clips: only the author can edit or delete a
+ * clip, and an edited caption must fit the limit.
+ */
 class TrailsideAuthorTest {
 
     private val clip = TrailClip(id = "clip-1", authorId = "device-1", videoUrl = "v")

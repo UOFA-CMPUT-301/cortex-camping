@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-/** Color scheme from Figma. */
+/** The app's raw colours, from the Figma design. Screens should use [CortexTheme.colors] where it has the colour. */
 object CortexPalette {
     val BrandPrimary = Color(0xFF275D38)
     val BrandOnPrimary = Color(0xFFFFFFFF)
@@ -27,6 +27,11 @@ object CortexPalette {
     val OnSurface = Color(0xFF1D1B20)
 }
 
+/**
+ * The app's named colours that Material's colour scheme doesn't cover, read through [CortexTheme.colors].
+ *
+ * @property rating the colour of rating stars
+ */
 @Immutable
 data class CortexExtendedColors(
     val textPrimary: Color = CortexPalette.TextPrimary,
@@ -45,4 +50,5 @@ data class CortexExtendedColors(
     val rating: Color = CortexPalette.SelectedContainer,
 )
 
+/** Provides [CortexExtendedColors] to [CortexTheme.colors]. */
 val LocalCortexColors = staticCompositionLocalOf { CortexExtendedColors() }

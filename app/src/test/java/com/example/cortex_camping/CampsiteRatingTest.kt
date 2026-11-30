@@ -1,10 +1,3 @@
-/*
- * CampsiteRatingTest.kt
- *
- * Unit tests for CampsiteRating: who can rate or review a stay and how the campsite's
- * average rating changes (US 01.13.01).
- */
-
 package com.example.cortex_camping
 
 import com.example.cortex_camping.model.CampsiteRating
@@ -15,6 +8,10 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
 
+/**
+ * Unit tests for CampsiteRating: who can rate or review a stay and how the campsite's
+ * average rating changes (US 01.13.01).
+ */
 class CampsiteRatingTest {
 
     private val today = LocalDate.of(2027, 6, 1)

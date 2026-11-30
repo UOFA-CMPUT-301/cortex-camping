@@ -72,6 +72,19 @@ import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Flag
 import com.example.cortex_camping.ui.components.CortexConfirmDialog
+/**
+ * What can be done with a clip in the Trailside feed.
+ *
+ * @property onViewed called when a clip comes on screen
+ * @property onWatchedThrough called when a clip is watched to the end
+ * @property onLike toggles the user's like
+ * @property onComments opens the comments
+ * @property onShare shares a link to the clip
+ * @property onCampsite opens the campsite the clip is tagged with
+ * @property canReport true if the user can report the clip
+ * @property onReport opens the report dialog
+ * @property onRemove removes the clip; only set for admins, null otherwise
+ */
 data class TrailClipActions(
     val onViewed: (TrailClip) -> Unit,
     val onWatchedThrough: (TrailClip) -> Unit,
@@ -81,9 +94,23 @@ data class TrailClipActions(
     val onCampsite: (TrailClip) -> Unit,
     val canReport: (TrailClip) -> Boolean = { false },
     val onReport: (TrailClip) -> Unit = {},
-    val onRemove: ((TrailClip) -> Unit)? = null, // admins only
+    val onRemove: ((TrailClip) -> Unit)? = null,
 )
 
+/**
+ * Connects the Trailside feed to [TrailsideViewModel], with the comments sheet and the report and
+ * remove dialogs.
+ *
+ * @param userId this device's ID
+ * @param focusClipId a clip to jump to, e.g. from a shared link, or null
+ * @param campsiteName looks up a campsite's name, or null if it no longer exists
+ * @param authorName looks up a poster's name
+ * @param isAdmin lets the user remove any clip or comment
+ * @param onOpenCampsite opens a campsite's details
+ * @param onPost opens the Post a clip screen
+ * @param onMyClips opens the My clips page
+ * @param onMessage shows a short message
+ */
 @Composable
 fun TrailsideRoute(
     userId: String,
@@ -183,6 +210,16 @@ fun TrailsideRoute(
 
 }
 
+/**
+ * The full-screen, vertically swiped feed of clips. Only the clip on screen plays.
+ *
+ * @param isLiked true if the user has liked a clip
+ * @param campsiteName looks up a campsite's name, or null if it no longer exists
+ * @param authorName looks up a poster's name
+ * @param playbackPaused pauses the video, e.g. while a sheet or dialog is open
+ * @param onRefresh reloads the feed
+ * @param actions what can be done with each clip
+ */
 @Composable
 fun TrailsideFeed(
     clips: List<TrailClip>,
@@ -242,6 +279,7 @@ fun TrailsideFeed(
     }
 }
 
+/** The buttons over the top of the feed: refresh, My clips and post. */
 @Composable
 private fun FeedTopBar(onRefresh: () -> Unit, onPost: () -> Unit, onMyClips: () -> Unit, modifier: Modifier = Modifier) {
     Row(
@@ -265,6 +303,7 @@ private fun FeedTopBar(onRefresh: () -> Unit, onPost: () -> Unit, onMyClips: () 
     }
 }
 
+/** Shown when there are no clips, inviting the user to post one. */
 @Composable
 private fun EmptyFeed(onPost: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -278,6 +317,7 @@ private fun EmptyFeed(onPost: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
+/** One page of the feed: the video, its details and the action buttons. */
 @Composable
 private fun TrailClipPage(
     clip: TrailClip,
@@ -320,6 +360,7 @@ private fun TrailClipPage(
     }
 }
 
+/** The clip's campsite, poster, caption and tags along the bottom. */
 @Composable
 private fun ClipDetails(
     clip: TrailClip,
@@ -353,6 +394,7 @@ private fun ClipDetails(
     }
 }
 
+/** The column of buttons on the right: like, comment, share, mute, report and remove. */
 @Composable
 private fun TrailActionRail(
     clip: TrailClip,
@@ -383,6 +425,7 @@ private fun TrailActionRail(
     }
 }
 
+/** One button in the action rail, with an optional count under it. */
 @Composable
 private fun RailButton(icon: ImageVector, label: String, count: Int?, tint: Color = Color.White, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -391,12 +434,21 @@ private fun RailButton(icon: ImageVector, label: String, count: Int?, tint: Colo
     }
 }
 
+/** Shortens a count, e.g. 1500 to "1.5K". */
 private fun compactCount(n: Int): String = when {
     n >= 1_000_000 -> "%.1fM".format(n / 1_000_000.0).replace(".0M", "M")
     n >= 1_000 -> "%.1fK".format(n / 1_000.0).replace(".0K", "K")
     else -> n.toString()
 }
 
+/**
+ * A bottom sheet listing a clip's comments, with a box to add one.
+ *
+ * @param authorName looks up a commenter's name
+ * @param onPost posts the comment, then calls onDone(true) if it worked
+ * @param canDelete true if the user can delete a comment
+ * @param canReport true if the user can report a comment
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrailCommentsSheet(

@@ -130,7 +130,15 @@ class AdminModerationRepository {
             .addOnFailureListener { onResult(it.message ?: "Image deletion failed. Please retry.") }
     }
 
-    /** Removes the reviewed rating atomically with its contribution to the campsite average. */
+    /**
+     * Removes a stay's rating and written review, and takes the rating out of the campsite's
+     * average in the same transaction.
+     *
+     * @param bookingId the reservation holding the review
+     * @param expectedRating the rating shown when the admin confirmed removal; the transaction
+     * fails if it has changed since
+     * @param onResult Receives null after commit, or an error description.
+     */
     fun deleteReview(bookingId: String, expectedRating: Int, onResult: (String?) -> Unit) {
         if (!validateRecord(bookingId, onResult)) return
         val target = db.collection("reservations").document(bookingId)
@@ -153,7 +161,6 @@ class AdminModerationRepository {
                     else ((average * count - rating) / remaining).coerceIn(0.0, 5.0)
                 transaction.update(campsiteRef, mapOf("rating" to updatedAverage, "ratingCount" to remaining))
             }
-            // the written review goes with the stars
             transaction.update(target, mapOf("rating" to 0, "review" to ""))
             null
         }.addOnSuccessListener { onResult(null) }

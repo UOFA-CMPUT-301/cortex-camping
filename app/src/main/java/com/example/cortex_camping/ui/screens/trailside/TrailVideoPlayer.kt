@@ -46,6 +46,10 @@ import com.example.cortex_camping.model.trailside.TrailClip
 import com.example.cortex_camping.playback.TrailPlaybackController
 import kotlinx.coroutines.delay
 
+/**
+ * Creates a [TrailPlaybackController] tied to this screen. Playback pauses while the app is in
+ * the background, and the player is released when the screen leaves.
+ */
 @Composable
 fun rememberTrailPlaybackController(): TrailPlaybackController {
     val context = LocalContext.current
@@ -68,6 +72,15 @@ fun rememberTrailPlaybackController(): TrailPlaybackController {
     return controller
 }
 
+/**
+ * One clip in the feed. Shows the clip's thumbnail until the video is ready, and plays it while
+ * [active]. Tapping pauses or resumes. Videos that don't roughly match the screen's shape are
+ * letterboxed over a blurred copy of the thumbnail.
+ *
+ * @param controller the shared player
+ * @param active true if this clip is the one on screen
+ * @param onWatchedThrough called when the clip has been watched to the end
+ */
 @Composable
 fun TrailVideoPlayer(
     clip: TrailClip,
@@ -165,6 +178,7 @@ fun TrailVideoPlayer(
     }
 }
 
+/** The view the shared player draws the current video into. */
 @OptIn(UnstableApi::class)
 @Composable
 private fun PlayerSurface(controller: TrailPlaybackController, modifier: Modifier) {
@@ -185,6 +199,10 @@ private fun PlayerSurface(controller: TrailPlaybackController, modifier: Modifie
     )
 }
 
+/**
+ * True if the video is close enough to the screen's shape to fill it, cropping the edges,
+ * instead of being letterboxed. False if either shape isn't known.
+ */
 internal fun fillsScreen(videoAspect: Float, screenAspect: Float): Boolean {
     if (videoAspect <= 0f || screenAspect <= 0f) return false
     val ratio = videoAspect / screenAspect
@@ -208,6 +226,7 @@ private const val SETTLE_FRAMES = 3
 private const val BACKDROP_DIM = 0.45f
 private val BACKDROP_BLUR = 32.dp
 
+/** Shown when a clip fails to play, with a button to try again. */
 @Composable
 private fun PlaybackError(onRetry: () -> Unit, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {

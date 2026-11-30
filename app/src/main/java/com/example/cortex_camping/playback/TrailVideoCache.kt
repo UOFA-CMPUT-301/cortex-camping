@@ -24,6 +24,7 @@ object TrailVideoCache {
     @Volatile
     private var cache: SimpleCache? = null
 
+    /** The process-wide cache, created on first use. */
     fun get(context: Context): SimpleCache =
         cache ?: synchronized(this) {
             cache ?: context.applicationContext.let { app ->

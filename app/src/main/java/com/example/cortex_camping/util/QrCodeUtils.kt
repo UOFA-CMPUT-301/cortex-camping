@@ -12,15 +12,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
+/** Creates and saves the QR codes owners print for their campsites. */
 object QrCodeUtils {
+    /** Size of the QR code shown on screen. */
     const val PREVIEW_SIZE_PX = 720
-    private const val SAVED_SIZE_PX = 2048 // prints sharply at about 7 inches
+    /** Size of the saved QR code, which prints sharply at about 7 inches. */
+    private const val SAVED_SIZE_PX = 2048
 
     /** Encodes [content] as a square QR code, including the white quiet zone scanners need. */
     fun encode(content: String, sizePx: Int): BitMatrix =
         QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx, mapOf(EncodeHintType.MARGIN to 4))
 
-    /** Always black on white, even in dark mode, because inverted codes often fail to scan. */
+    /**
+     * Draws [content] as a square QR code bitmap. Always black on white, even in dark mode,
+     * because inverted codes often fail to scan.
+     */
     fun bitmap(content: String, sizePx: Int): Bitmap {
         val matrix = encode(content, sizePx)
         val pixels = IntArray(sizePx * sizePx) { i ->

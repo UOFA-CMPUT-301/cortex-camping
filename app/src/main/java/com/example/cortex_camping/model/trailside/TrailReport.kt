@@ -1,16 +1,16 @@
-/*
- * TrailReport.kt
- *
- * A report someone files against a Trailside clip or comment, and the rules for filing one.
- * Each person can only report a given clip or comment once.
- */
-
 package com.example.cortex_camping.model.trailside
 
+/** What a report is about. */
 enum class ReportTarget { CLIP, COMMENT }
 
+/** Where a report stands: waiting for review, dismissed, or the content was removed. */
 enum class ReportStatus { OPEN, DISMISSED, REMOVED }
 
+/**
+ * Why something was reported.
+ *
+ * @property label the text shown to the reporter
+ */
 enum class ReportReason(val label: String) {
     OFFENSIVE("Offensive or hateful"),
     HARASSMENT("Harassment or bullying"),
@@ -21,7 +21,18 @@ enum class ReportReason(val label: String) {
 }
 
 /**
+ * A report someone files against a Trailside clip or comment. Each person can only report
+ * a given clip or comment once.
+ *
+ * @property id the document ID, see [idFor]
+ * @property reporterId the user who filed it
+ * @property target whether it's about a clip or a comment
+ * @property clipId the clip reported, or the clip the reported comment is on
  * @property commentId blank when the report is about the clip itself
+ * @property targetAuthorId the author of the reported content
+ * @property reason why it was reported
+ * @property details the reporter's explanation, required when [reason] is [ReportReason.OTHER]
+ * @property status where the report stands
  * @property preview the caption or comment text when it was reported, kept as evidence
  * @property createdAt milliseconds since the epoch
  */
@@ -49,6 +60,10 @@ data class TrailReport(
         /**
          * Checks if this report can be sent.
          *
+         * @param reporterId the user filing the report
+         * @param targetAuthorId the author of the reported content
+         * @param reason the reason picked, null if none
+         * @param details the reporter's explanation
          * @return why it can't be sent, or null if it can
          */
         fun problem(reporterId: String, targetAuthorId: String, reason: ReportReason?, details: String): String? {
@@ -59,6 +74,7 @@ data class TrailReport(
             return null
         }
 
+        /** Converts [report] to a Firestore document. */
         fun toMap(report: TrailReport): Map<String, Any> = mapOf(
             "id" to report.id,
             "reporterId" to report.reporterId,
@@ -73,6 +89,7 @@ data class TrailReport(
             "createdAt" to report.createdAt,
         )
 
+        /** Reads a report from a Firestore document, or null if it's malformed. */
         fun fromMap(data: Map<String, Any?>): TrailReport? = try {
             TrailReport(
                 id = data["id"] as? String ?: "",

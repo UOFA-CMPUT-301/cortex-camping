@@ -22,8 +22,12 @@ import com.example.cortex_camping.ui.theme.CortexTheme
 import com.example.cortex_camping.util.DeviceUtils
 import com.google.firebase.messaging.FirebaseMessaging
 
+/**
+ * The app's only activity. Sets up push notifications, starts preloading Trailside and hosts
+ * the Compose UI.
+ */
 class MainActivity : ComponentActivity() {
-    // the push notification the user tapped to open the app, until the app has shown it
+    /** The push notification the user tapped to open the app, until the app has shown it. */
     private var tappedNotification by mutableStateOf<AppNotification?>(null)
 
     // the app works without notifications, so the answer isn't needed
@@ -53,6 +57,7 @@ class MainActivity : ComponentActivity() {
         PushNotifications.fromTap(intent, DeviceUtils.getDeviceId(this))?.let { tappedNotification = it }
     }
 
+    /** Creates the notification channel, registers for pushes and asks for notification permission. */
     private fun setUpPush() {
         PushNotifications.createChannel(this)
         // CortexMessagingService.onRegistered saves where to send this device's pushes

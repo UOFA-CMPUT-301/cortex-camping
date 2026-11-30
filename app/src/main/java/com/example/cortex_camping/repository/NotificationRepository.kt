@@ -1,10 +1,3 @@
-/*
- * NotificationRepository.kt
- *
- * Saves and loads notifications in the "notifications" collection on Firestore.
- *
- */
-
 package com.example.cortex_camping.repository
 
 import androidx.compose.runtime.mutableStateListOf
@@ -15,11 +8,15 @@ import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
 import java.time.LocalDateTime
 
+/**
+ * Saves notifications to the "notifications" collection in Firestore and keeps a live list of them.
+ */
 class NotificationRepository {
     private val db = Firebase.firestore
     private val notificationsRef = db.collection("notifications")
     private val _notifications = mutableStateListOf<AppNotification>()
 
+    /** Every notification, kept up to date from Firestore. */
     val notifications: List<AppNotification>
         get() = _notifications
 
@@ -59,7 +56,7 @@ class NotificationRepository {
         }
     }
 
-    // converts a notification to a map so Firestore can save it
+    /** Converts a notification to a Firestore document; [AppNotification.sentAt] is stored as an ISO string. */
     private fun toMap(notification: AppNotification): Map<String, Any> {
         return mapOf(
             "id" to notification.id,
@@ -77,7 +74,7 @@ class NotificationRepository {
         )
     }
 
-    // converts Firestore data back into a notification, null if something is missing
+    /** Reads a notification from a Firestore document, or null if a required field is missing or malformed. */
     private fun fromMap(id: String, data: Map<String, Any?>): AppNotification? {
         return try {
             AppNotification(

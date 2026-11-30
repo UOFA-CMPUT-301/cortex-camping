@@ -8,7 +8,9 @@ import com.example.cortex_camping.model.Reservation
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+/** Sample data for Compose previews. */
 object PreviewData {
+    /** The user the previews are shown for. */
     const val USER_ID = "preview-user"
 
     private val today = LocalDate.now()

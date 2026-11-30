@@ -1,10 +1,3 @@
-/*
- * MyClipsViewModelTest.kt
- *
- * Unit tests for MyClipsViewModel: your clip totals, and that you can only edit (#124)
- * or delete (#123) your own clips. Uses fake repositories so nothing touches Firebase.
- */
-
 package com.example.cortex_camping
 
 import android.net.Uri
@@ -18,6 +11,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * Unit tests for MyClipsViewModel: your clip totals, and that you can only edit or delete
+ * your own clips. Uses fake repositories so nothing touches Firebase.
+ */
 class MyClipsViewModelTest {
 
     // remembers what the view model asked it to do instead of calling Firestore

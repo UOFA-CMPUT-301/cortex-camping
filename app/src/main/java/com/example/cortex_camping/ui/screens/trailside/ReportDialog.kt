@@ -1,9 +1,3 @@
-/*
- * ReportDialog.kt
- *
- * Asks why a Trailside clip or comment is being reported.
- */
-
 package com.example.cortex_camping.ui.screens.trailside
 
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +30,11 @@ import com.example.cortex_camping.ui.components.CortexTextField
 import com.example.cortex_camping.ui.theme.CortexTheme
 
 /**
- * @param onSubmit sends the report, then calls onDone(true) if it was sent
+ * Asks why a Trailside clip or comment is being reported. Closes once the report is sent.
+ *
+ * @param title the dialog title, e.g. "Report clip"
+ * @param onSubmit sends the report with the picked reason and details, then calls onDone(true)
+ * if it was sent
  */
 @Composable
 fun ReportDialog(

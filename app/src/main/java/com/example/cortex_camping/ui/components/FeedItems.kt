@@ -34,6 +34,7 @@ import com.example.cortex_camping.model.NotificationKind
 import com.example.cortex_camping.ui.theme.CortexPalette
 import com.example.cortex_camping.ui.theme.CortexTheme
 
+/** One row in a notification feed, with an icon based on the notification's kind. */
 @Composable
 fun NotificationRow(item: AppNotification, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = CortexTheme.colors
@@ -66,11 +67,19 @@ fun NotificationRow(item: AppNotification, onClick: () -> Unit, modifier: Modifi
     }
 }
 
+/** A small dot that marks something as unread. */
 @Composable
 fun UnreadDot(modifier: Modifier = Modifier) {
     Box(modifier.size(6.dp).clip(CircleShape).background(CortexPalette.BrandPrimary))
 }
 
+/**
+ * One chat message.
+ *
+ * @param text the message
+ * @param meta a small line under the message, e.g. when it was sent
+ * @param incoming true for the other person's messages, shown on the left; false for the user's own, on the right
+ */
 @Composable
 fun ChatBubble(text: String, meta: String, incoming: Boolean, modifier: Modifier = Modifier) {
     val colors = CortexTheme.colors

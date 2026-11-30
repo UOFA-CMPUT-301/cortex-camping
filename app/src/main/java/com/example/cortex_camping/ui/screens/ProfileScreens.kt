@@ -59,7 +59,15 @@ import com.example.cortex_camping.ui.theme.CortexTheme
 import com.example.cortex_camping.ui.components.GuidelinesPolicy
 
 
-/** Figma frames "Profile & Settings" and "Profile & Settings · Delete confirmation" */
+/**
+ * The camper's profile and settings: their details, notification switches, profile deletion and
+ * links to the policies and help. Figma frames "Profile & Settings" and
+ * "Profile & Settings · Delete confirmation".
+ *
+ * @param onPrefsChange called with the entrant's updated notification settings
+ * @param onDeleteProfile called once the user confirms deleting their profile
+ * @param startWithDeleteDialog opens with the delete confirmation showing
+ */
 @Composable
 fun ProfileScreen(
     entrant: Entrant,
@@ -204,6 +212,7 @@ fun ProfileScreen(
     }
 }
 
+/** A small label with a value under it. */
 @Composable
 private fun LabeledValue(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -212,13 +221,20 @@ private fun LabeledValue(label: String, value: String, modifier: Modifier = Modi
     }
 }
 
+/** The activity this context belongs to, or null if there isn't one. */
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
 }
 
-/** Figma frame "Edit Profile" */
+/**
+ * Lets the camper edit their name, email, phone and picture. Figma frame "Edit Profile".
+ *
+ * @param onSave called with the trimmed details and the picture (a newly picked local Uri, the
+ * saved URL, or null if removed)
+ * @param saving disables the save button while a save is in progress
+ */
 @Composable
 fun EditProfileScreen(
     entrant: Entrant,
@@ -265,7 +281,11 @@ fun EditProfileScreen(
     }
 }
 
-/** Figma frame "Register" */
+/**
+ * Creates the camper's profile. Figma frame "Register".
+ *
+ * @param onRegister called with the trimmed details and the picked picture's Uri, or null for none
+ */
 @Composable
 fun RegisterScreen(
     onRegister: (name: String, email: String, phone: String, image: String?) -> Unit,
@@ -321,6 +341,7 @@ private fun rememberProfileImagePicker(onPicked: (String) -> Unit): () -> Unit {
     return { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 }
 
+/** The heading and short explanation above the profile form. */
 @Composable
 private fun FormIntro() {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -332,6 +353,7 @@ private fun FormIntro() {
     }
 }
 
+/** Saves [ProfileFormState] across configuration changes. */
 private val ProfileFormSaver = androidx.compose.runtime.saveable.listSaver<ProfileFormState, String>(
     save = { listOf(it.fullName, it.email, it.phone) },
     restore = { ProfileFormState(it[0], it[1], it[2]) },

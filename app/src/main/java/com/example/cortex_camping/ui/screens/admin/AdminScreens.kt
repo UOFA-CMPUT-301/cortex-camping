@@ -43,6 +43,15 @@ import com.example.cortex_camping.ui.components.SectionTitle
 import com.example.cortex_camping.ui.theme.CortexPalette
 import com.example.cortex_camping.ui.theme.CortexTheme
 
+/**
+ * A camper or owner profile as listed on the admin's Manage Users screen.
+ *
+ * @property id the device ID of the profile
+ * @property name the user's name
+ * @property email the user's email
+ * @property summary the role shown under the name, e.g. "Camper"
+ * @property isOwner true for an owner profile, false for a camper profile
+ */
 data class ManagedUser(
     val id: String,
     val name: String,
@@ -50,12 +59,23 @@ data class ManagedUser(
     val summary: String,
     val isOwner: Boolean,
 ) {
-    // the same device id can be both an entrant and an owner
+    /** A unique key for lists; the same device ID can be both an entrant and an owner. */
     val key: String get() = (if (isOwner) "owner-" else "entrant-") + id
 }
 
+/** Whether a communication log entry is a notification or a chat message. */
 enum class LogType(val label: String) { Notification("Notification"), Message("Message") }
 
+/**
+ * One entry in the admin's communications log.
+ *
+ * @property id unique key for lists
+ * @property type notification or message
+ * @property subject the entry's title
+ * @property route who it went between
+ * @property meta extra details, like the time and read state
+ * @property message the text that was sent
+ */
 data class CommunicationLog(
     val id: String,
     val type: LogType,
@@ -65,6 +85,11 @@ data class CommunicationLog(
     val message: String,
 )
 
+/**
+ * The layout shared by the admin screens: a centred top bar over a list.
+ *
+ * @param onBack shows a back arrow, or null for none
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AdminScaffold(
@@ -90,11 +115,12 @@ internal fun AdminScaffold(
     }
 }
 
+/** Adds a search field as a list item. */
 private fun LazyListScope.searchItem(label: String, placeholder: String, query: String, onQuery: (String) -> Unit) {
     item { CortexTextField(query, onQuery, label, placeholder = placeholder, modifier = Modifier.padding(bottom = 4.dp)) }
 }
 
-/** Figma frame "Dashboard" in Admin */
+/** The admin's home screen, linking to each moderation screen. Figma frame "Dashboard" in Admin. */
 @Composable
 fun AdminDashboardScreen(
     onCampsites: () -> Unit,
@@ -128,7 +154,11 @@ fun AdminDashboardScreen(
     }
 }
 
-/** Figma frame "Manage Campsites" in Admin */
+/**
+ * Lets the admin search, view and delete campsites. Figma frame "Manage Campsites" in Admin.
+ *
+ * @param ownerName looks up an owner's name
+ */
 @Composable
 fun AdminCampsitesScreen(
     campsites: List<Campsite>,
@@ -158,7 +188,7 @@ fun AdminCampsitesScreen(
     }
 }
 
-/** Figma frame "Manage Users" in Admin */
+/** Lets the admin search for and delete camper and owner profiles. Figma frame "Manage Users" in Admin. */
 @Composable
 fun AdminUsersScreen(
     users: List<ManagedUser>,
@@ -194,7 +224,12 @@ fun AdminUsersScreen(
     }
 }
 
-/** Figma frame "Manage Images" in Admin */
+/**
+ * Lets the admin search, view and delete campsite photos. Figma frame "Manage Images" in Admin.
+ *
+ * @param campsites the campsites that have a photo
+ * @param ownerName looks up an owner's name
+ */
 @Composable
 fun AdminImagesScreen(
     campsites: List<Campsite>,
@@ -231,6 +266,14 @@ fun AdminImagesScreen(
     }
 }
 
+/**
+ * Lets the admin search, view and remove campers' ratings and reviews.
+ *
+ * @param reservations the stays that have a rating
+ * @param campsite looks up a campsite by ID, or null if it no longer exists
+ * @param entrantName looks up a camper's name
+ * @param onDelete removes a stay's rating and review
+ */
 @Composable
 fun AdminReviewsScreen(
     reservations: List<com.example.cortex_camping.model.Reservation>,
@@ -300,7 +343,7 @@ fun AdminReviewsScreen(
     }
 }
 
-/** Figma frame "Communications Log" in Admin */
+/** Every notification and chat message, searchable and filterable by type. Figma frame "Communications Log" in Admin. */
 @Composable
 fun AdminLogsScreen(logs: List<CommunicationLog>, onBack: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }

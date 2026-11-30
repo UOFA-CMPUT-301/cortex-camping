@@ -56,6 +56,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import com.example.cortex_camping.ui.theme.CortexPalette
 
+/**
+ * The app's centred top bar. Long-pressing the title calls [LocalRoleSwitcher] if one is provided.
+ *
+ * @param title the screen title
+ * @param navigationIcon shown on the left
+ * @param actions shown on the right
+ * @param scrollBehavior changes the bar's colour as content scrolls under it
+ */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun CortexCenteredTopBar(
@@ -94,8 +102,10 @@ fun CortexCenteredTopBar(
     )
 }
 
+/** What tapping the chats icon in the top bar does, or null to hide the icon. */
 val LocalChatsAction = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
+/** The chats icon button, shown only when [LocalChatsAction] is provided. */
 @Composable
 fun ChatsAction() {
     val onClick = LocalChatsAction.current ?: return
@@ -104,8 +114,15 @@ fun ChatsAction() {
     }
 }
 
+/** Called when the top bar's title is long-pressed, or null to do nothing. */
 val LocalRoleSwitcher = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
+/**
+ * A two-part pill for switching between camper and owner mode.
+ *
+ * @param currentRole the highlighted role
+ * @param onSwitchRole called with the other role when it's tapped
+ */
 @Composable
 fun RoleSwitchPill(
     currentRole: Role,
@@ -157,6 +174,7 @@ fun RoleSwitchPill(
     }
 }
 
+/** The notifications icon button, with a badge when there are [unread] notifications. */
 @Composable
 fun BellAction(onClick: () -> Unit, unread: Int = 0) {
     IconButton(onClick = onClick) {
@@ -166,6 +184,7 @@ fun BellAction(onClick: () -> Unit, unread: Int = 0) {
     }
 }
 
+/** A back arrow icon button. */
 @Composable
 fun BackAction(onBack: () -> Unit) {
     IconButton(onClick = onBack) {
@@ -173,6 +192,12 @@ fun BackAction(onBack: () -> Unit) {
     }
 }
 
+/**
+ * The top bar on the main tabs: the role switcher on the left, and chats, profile and
+ * notifications on the right.
+ *
+ * @param unreadNotifications shows a badge on the bell when above 0
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CortexHomeTopBar(
@@ -200,6 +225,7 @@ fun CortexHomeTopBar(
     )
 }
 
+/** A top bar with a back arrow and a title, for screens below the main tabs. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CortexBackTopBar(
@@ -221,8 +247,10 @@ fun CortexBackTopBar(
     )
 }
 
+/** One item in a bottom navigation bar. */
 data class BottomNavItem(val label: String, val icon: ImageVector)
 
+/** The camper's bottom navigation tabs. */
 enum class TopLevelTab(val item: BottomNavItem) {
     Browse(BottomNavItem("Browse", Icons.Outlined.LocationOn)),
     Trailside(BottomNavItem("Trailside", Icons.Outlined.PlayCircle)),
@@ -230,11 +258,13 @@ enum class TopLevelTab(val item: BottomNavItem) {
     Lotteries(BottomNavItem("My Lotteries", Icons.Outlined.Notifications)),
 }
 
+/** The admin's bottom navigation tabs. */
 enum class AdminTab(val item: BottomNavItem) {
     Dashboard(BottomNavItem("Dashboard", Icons.Outlined.AdminPanelSettings)),
     Trailside(BottomNavItem("Trailside", Icons.Outlined.PlayCircle)),
     Reports(BottomNavItem("Reports", Icons.Outlined.Flag)),
 }
+/** The owner's bottom navigation tabs. */
 enum class OwnerTab(val item: BottomNavItem) {
     Campsites(BottomNavItem("My Campsites", Icons.Outlined.LocationOn)),
     Trailside(BottomNavItem("Trailside", Icons.Outlined.PlayCircle)),
@@ -242,6 +272,7 @@ enum class OwnerTab(val item: BottomNavItem) {
     Lotteries(BottomNavItem("Lotteries", Icons.Outlined.Notifications)),
 }
 
+/** The camper's bottom navigation bar. [selected] is null when no tab is highlighted. */
 @Composable
 fun CortexBottomBar(
     selected: TopLevelTab?,
@@ -250,6 +281,7 @@ fun CortexBottomBar(
     windowInsets: WindowInsets = androidx.compose.material3.NavigationBarDefaults.windowInsets,
 ) = CortexNavigationBar(TopLevelTab.entries.map { it.item }, selected?.ordinal, { onSelect(TopLevelTab.entries[it]) }, modifier, windowInsets)
 
+/** The owner's bottom navigation bar. [selected] is null when no tab is highlighted. */
 @Composable
 fun OwnerBottomBar(
     selected: OwnerTab?,
@@ -258,6 +290,7 @@ fun OwnerBottomBar(
     windowInsets: WindowInsets = androidx.compose.material3.NavigationBarDefaults.windowInsets,
 ) = CortexNavigationBar(OwnerTab.entries.map { it.item }, selected?.ordinal, { onSelect(OwnerTab.entries[it]) }, modifier, windowInsets)
 
+/** The admin's bottom navigation bar. [selected] is null when no tab is highlighted. */
 @Composable
 fun AdminBottomBar(
     selected: AdminTab?,
@@ -266,6 +299,13 @@ fun AdminBottomBar(
     windowInsets: WindowInsets = androidx.compose.material3.NavigationBarDefaults.windowInsets,
 ) = CortexNavigationBar(AdminTab.entries.map { it.item }, selected?.ordinal, { onSelect(AdminTab.entries[it]) }, modifier, windowInsets)
 
+/**
+ * A 64dp bottom navigation bar.
+ *
+ * @param items the tabs
+ * @param selectedIndex the highlighted tab, or null for none
+ * @param onSelect called with the index of the tapped tab
+ */
 @Composable
 fun CortexNavigationBar(
     items: List<BottomNavItem>,

@@ -1,19 +1,11 @@
-
-/*
- * ReservationNotifications.kt
- *
- * Builds the notifications an entrant gets about their own reservations:
- * a confirmation when they book a stay, a confirmation when they cancel one,
- * and a notice when the campsite owner rejects one.
- *
- */
-
 package com.example.cortex_camping.model
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Creates reservation confirmation notifications for the entrant who made the reservation.
+ * Builds the notifications an entrant gets about their own reservations: a confirmation
+ * when they book a stay, a confirmation when they cancel one, and a notice when the
+ * campsite owner rejects one.
  */
 object ReservationNotifications {
 
@@ -77,7 +69,7 @@ object ReservationNotifications {
         )
 
     /**
-     * The reservation details used in every notification
+     * The reservation details used in every notification.
      *
      * @param reservation the reservation to describe
      * @return the dates, number of nights and guests, and booking ID

@@ -48,6 +48,7 @@ import com.example.cortex_camping.ui.components.formatRange
 import com.example.cortex_camping.ui.components.formatRating
 import com.example.cortex_camping.ui.theme.CortexTheme
 
+/** What the lottery buttons on a campsite's page do. Each is called with the lottery tapped. */
 data class LotteryActions(
     val enter: (Lottery) -> Unit,
     val leave: (Lottery) -> Unit,
@@ -55,7 +56,17 @@ data class LotteryActions(
     val leaveWaitlist: (Lottery) -> Unit,
 )
 
-/** Figma frames "Campsite Details", "Dates & lottery" and "Lottery full · Join waitlist" */
+/**
+ * A campsite's page for campers, with an About tab and a Lottery tab.
+ * Figma frames "Campsite Details", "Dates & lottery" and "Lottery full · Join waitlist".
+ *
+ * @param hostName the owner's name
+ * @param lotteries the lotteries the campsite is in
+ * @param userId the camper viewing it
+ * @param campsiteName looks up a campsite's name by ID, or null if unknown
+ * @param initialTab 0 for About, 1 for Lottery
+ * @param contentPadding padding from the surrounding scaffold, e.g. for the bottom bar
+ */
 @Composable
 fun CampsiteDetailsScreen(
     campsite: Campsite,
@@ -101,6 +112,7 @@ fun CampsiteDetailsScreen(
     }
 }
 
+/** The campsite's photo, details, tags, location, availability, rules, host and rating. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AboutTab(
@@ -175,6 +187,7 @@ private fun AboutTab(
     }
 }
 
+/** A card for each lottery the campsite is in. */
 @Composable
 private fun LotteryTab(
     campsite: Campsite,

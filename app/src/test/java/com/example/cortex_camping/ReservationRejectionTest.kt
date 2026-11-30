@@ -1,12 +1,3 @@
-/*
- * ReservationRejectionTest.kt
- *
- * Unit tests for reservations a campsite owner rejects: where they show up,
- * what the camper is told, and when a lottery win reopens.
- *
- * Goes over User Story CO: US 02.08.01
- */
-
 package com.example.cortex_camping
 
 import com.example.cortex_camping.model.CampsiteRating
@@ -23,6 +14,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
+/**
+ * Unit tests for reservations a campsite owner rejects: where they show up, what the camper
+ * is told, and when a lottery win reopens (US 02.08.01).
+ */
 class ReservationRejectionTest {
 
     private val today = LocalDate.of(2027, 7, 10)

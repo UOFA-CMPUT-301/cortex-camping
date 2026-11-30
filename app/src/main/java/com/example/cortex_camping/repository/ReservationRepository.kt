@@ -1,15 +1,3 @@
-/**
- * Repository for reservations
- *
- * Reservations live in their own "reservations" collection (not inside the Entrant document)
- * so that every user can see which nights are taken at a campsite. Dates are saved as ISO strings,
- * the same way LotteryRepository does it.
- *
- * "bookedNights" holds one document per booked night, with the id "<campsiteId>_<date>".
- * LotteryRepository.claimWin checks and writes these inside a transaction, so two winners
- * can't be given the same night.
- */
-
 package com.example.cortex_camping.repository
 
 import androidx.compose.runtime.mutableStateListOf
@@ -23,14 +11,27 @@ import com.google.firebase.firestore.Transaction
 import com.google.firebase.firestore.firestore
 import java.time.LocalDate
 import com.example.cortex_camping.model.CampsiteRating
+
+/**
+ * Loads, cancels, rejects and rates reservations.
+ *
+ * Reservations live in their own "reservations" collection (not inside the Entrant document)
+ * so that every user can see which nights are taken at a campsite. Dates are saved as ISO strings.
+ *
+ * "bookedNights" holds one document per booked night, with the id "<campsiteId>_<date>".
+ * [LotteryRepository.claimWin] checks and writes these inside a transaction, so two winners
+ * can't be given the same night.
+ */
 class ReservationRepository {
     private val db = Firebase.firestore
     private val reservationsRef = db.collection("reservations")
     private val nightsRef = db.collection("bookedNights")
 
     private val _reservations = mutableStateListOf<Reservation>()
-    private val _nights = mutableStateListOf<Pair<String, LocalDate>>() // campsiteId to night
+    /** Every locked night, as campsiteId to date. */
+    private val _nights = mutableStateListOf<Pair<String, LocalDate>>()
 
+    /** Every reservation, kept up to date from Firestore. */
     val reservations: List<Reservation>
         get() = _reservations
 
@@ -40,7 +41,6 @@ class ReservationRepository {
      * @param campsiteId the ID of the campsite
      * @return a set of dates that are currently booked at the campsite
      */
-    // every night that is booked at this campsite
     fun bookedDates(campsiteId: String): Set<LocalDate> {
         val locked = _nights.filter { it.first == campsiteId }.map { it.second }
         // also count active reservations directly, in case one was saved without its night locks
@@ -70,11 +70,12 @@ class ReservationRepository {
     }
 
     /**
-     * Cancels a reservation and frees all nights associated with it
+     * Cancels a reservation and frees all nights associated with it.
      * Updates the reservation status to CANCELLED and deletes its booked
-     * nights from Firestore.
+     * nights from Firestore. The saved copy is checked, not [reservation], which may be out of date.
      *
      * @param reservation the reservation to cancel
+     * @param userId the user cancelling, who has to be the one who booked it
      * @param onResult called with null if successful, or an error message if the operation fails
      */
     fun cancel(reservation: Reservation, userId: String, onResult: (String?) -> Unit = {}) {
@@ -157,8 +158,10 @@ class ReservationRepository {
             .addOnFailureListener { onResult(it.message ?: "Could not reject the reservation.", false) }
     }
 
-    // the night locks that still belong to this booking: someone else may have booked
-    // some of those nights since an earlier cancel
+    /**
+     * The night locks that still belong to this booking. Someone else may have booked
+     * some of those nights since an earlier cancel, so their locks are left alone.
+     */
     private fun Transaction.ownNightLocks(saved: Reservation): List<DocumentReference> =
         (0 until saved.nights)
             .map { i -> nightsRef.document(nightId(saved.campsiteId, saved.checkIn.plusDays(i.toLong()))) }
@@ -166,10 +169,12 @@ class ReservationRepository {
 
     /**
      * Saves the entrant's star rating on their reservation and updates the campsite's
-     * average rating
+     * average rating.
      *
      * @param reservation the stay being rated
+     * @param userId the user rating, who has to be the one who booked it
      * @param stars the rating, from 1 to 5
+     * @param review the written review, may be blank
      * @param onResult called with null if it was saved, or an error message
      */
     fun rate(reservation: Reservation, userId: String, stars: Int, review: String, onResult: (String?) -> Unit = {}) {

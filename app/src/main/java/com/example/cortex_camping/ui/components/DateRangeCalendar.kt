@@ -38,6 +38,21 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
+/**
+ * A month calendar for picking a stay. Taken dates are red, the start and end dates are filled
+ * circles, and the nights between them are joined by a band.
+ *
+ * @param month the month shown
+ * @param windowStart the first date that can be picked
+ * @param windowEnd the last date that can be picked
+ * @param taken dates that can't be picked
+ * @param start the picked check-in, or null
+ * @param end the picked check-out, or null
+ * @param onDayClick called with the tapped date
+ * @param onPrevMonth shows the previous month, or null to disable the button
+ * @param onNextMonth shows the next month, or null to disable the button
+ * @param allowTakenClicks true lets taken dates be tapped, e.g. to unblock them
+ */
 @Composable
 fun DateRangeCalendar(
     month: YearMonth,
@@ -105,6 +120,14 @@ fun DateRangeCalendar(
     }
 }
 
+/**
+ * One day in [DateRangeCalendar].
+ *
+ * @param isEdge true for the picked start or end date
+ * @param inRange true for days between the start and end
+ * @param bandLeft draws the range band on the left half
+ * @param bandRight draws the range band on the right half
+ */
 @Composable
 private fun DayCell(
     day: LocalDate,
@@ -159,6 +182,7 @@ private fun DayCell(
     }
 }
 
+/** Explains the calendar's markers: available, taken, selected and outside the window. */
 @Composable
 fun CalendarLegend(modifier: Modifier = Modifier) {
     val colors = CortexTheme.colors

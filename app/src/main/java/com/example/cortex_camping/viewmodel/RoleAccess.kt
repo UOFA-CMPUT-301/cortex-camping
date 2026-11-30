@@ -10,6 +10,11 @@ object RoleAccess {
     /**
      * Any account can be an owner or a camper. A device with only an owner profile (e.g. its camper
      * profile was deleted) still gets Camper, and picking it sends them to register a new camper profile.
+     *
+     * @param isRegistered true if the device has a camper profile
+     * @param isAdmin true if the device has an admin profile
+     * @param isOwner true if the device has an owner profile
+     * @return the roles the device can use
      */
     fun availableRoles(isRegistered: Boolean, isAdmin: Boolean, isOwner: Boolean = false): List<Role> = buildList {
         if (isRegistered || isAdmin || isOwner) {

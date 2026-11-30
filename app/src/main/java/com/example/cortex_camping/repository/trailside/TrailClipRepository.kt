@@ -9,17 +9,41 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.firestore
 
+/** Loads, posts and edits Trailside clips. Callbacks get null on success, or an error message. */
 interface TrailClipRepository {
+    /** The newest clips, newest first. Starts listening the first time it's read. */
     val clips: List<TrailClip>
+
+    /** Reads a single clip; [onResult] gets null if it doesn't exist or can't be read. */
     fun fetch(clipId: String, onResult: (TrailClip?) -> Unit)
+
+    /** Posts a new clip, after checking it has an author, a video and a short enough caption. */
     fun post(clip: TrailClip, onResult: (String?) -> Unit = {})
+
+    /** Adds one to a clip's share count. */
     fun recordShare(clipId: String)
+
+    /** Deletes a clip, then its comments and likes. */
     fun delete(clipId: String, onResult: (String?) -> Unit = {})
+
+    /** Saves a new caption and tags on a clip. */
     fun update(clipId: String, caption: String, tags: List<String>, onResult: (String?) -> Unit = {})
+
+    /**
+     * The clips one person has posted, newest first. Starts listening the first time
+     * it's read, the same way [clips] does.
+     */
     fun clipsBy(authorId: String): List<TrailClip>
+
+    /** Stops every listener. */
     fun close()
 }
 
+/**
+ * [TrailClipRepository] backed by the "trailClips" Firestore collection.
+ *
+ * @param feedSize how many of the newest clips the feed loads
+ */
 class FirestoreTrailClipRepository(private val feedSize: Long = DEFAULT_FEED_SIZE) : TrailClipRepository {
     private val clipsRef = Firebase.firestore.collection(COLLECTION)
     private val _clips = mutableStateListOf<TrailClip>()
@@ -72,7 +96,6 @@ class FirestoreTrailClipRepository(private val feedSize: Long = DEFAULT_FEED_SIZ
         clipsRef.document(clipId).update("shareCount", FieldValue.increment(1))
     }
 
-    // Deletes a clip, then its comments and likes.
     override fun delete(clipId: String, onResult: (String?) -> Unit) {
         if (clipId.isBlank()) return onResult("Couldn't find that clip.")
         clipsRef.document(clipId).delete()
@@ -87,7 +110,6 @@ class FirestoreTrailClipRepository(private val feedSize: Long = DEFAULT_FEED_SIZ
             .addOnFailureListener { onResult(it.message ?: "Couldn't delete the clip.") }
     }
 
-    // Saves a new caption and tags on a clip.
     override fun update(clipId: String, caption: String, tags: List<String>, onResult: (String?) -> Unit) {
         val trimmed = caption.trim()
         TrailClip.captionProblem(trimmed)?.let { return onResult(it) }
@@ -97,10 +119,6 @@ class FirestoreTrailClipRepository(private val feedSize: Long = DEFAULT_FEED_SIZ
             .addOnFailureListener { onResult(it.message ?: "Couldn't save your changes.") }
     }
 
-    /**
-     * The clips one person has posted, newest first. Starts listening the first time
-     * it's read, the same way [clips] does.
-    */
     override fun clipsBy(authorId: String): List<TrailClip> {
         if (authorRegistration == null) {
             authorRegistration = clipsRef.whereEqualTo("authorId", authorId)
@@ -135,6 +153,7 @@ class FirestoreTrailClipRepository(private val feedSize: Long = DEFAULT_FEED_SIZ
     )
 
     companion object {
+        /** The Firestore collection clips are stored in. */
         const val COLLECTION = "trailClips"
         private const val DEFAULT_FEED_SIZE = 200L
 
@@ -148,6 +167,7 @@ class FirestoreTrailClipRepository(private val feedSize: Long = DEFAULT_FEED_SIZ
                 .addOnFailureListener { onResult(emptyList()) }
         }
 
+        /** Reads a clip from a Firestore document, or null if it has no video URL or post time. */
         private fun toClip(document: DocumentSnapshot): TrailClip? {
             val data = document.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return null
             val videoUrl = data["videoUrl"] as? String ?: return null

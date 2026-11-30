@@ -1,8 +1,12 @@
 package com.example.cortex_camping.model
 
-// currently CampsiteOwnerRepository.kt and Campsite.kt kind of handles everything lol
-// this file being empty is normal
-
+/**
+ * A campsite owner account, keyed by the device it was created on.
+ *
+ * @property id the device ID of the owner
+ * @property name the owner's display name
+ * @property email the owner's contact email
+ */
 data class CampsiteOwner(
     val id: String = "",
     val name: String = "",

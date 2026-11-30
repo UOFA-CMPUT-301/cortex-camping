@@ -1,9 +1,3 @@
-/*
- * SystemNotifications.kt
- *
- * Lets a screen follow Android's own notification setting for this app.
- */
-
 package com.example.cortex_camping.ui.components
 
 import androidx.compose.runtime.Composable
@@ -22,7 +16,6 @@ import com.example.cortex_camping.push.PushNotifications
  * screen comes back to the front, so turning notifications on or off in Android's settings and
  * returning to the app shows up straight away.
  */
-
 @Composable
 fun rememberSystemNotificationsEnabled(): State<Boolean> {
     val context = LocalContext.current

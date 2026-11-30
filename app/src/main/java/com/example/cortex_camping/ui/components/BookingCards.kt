@@ -22,6 +22,7 @@ import com.example.cortex_camping.model.ReservationStatus
 import com.example.cortex_camping.ui.theme.CortexTheme
 import java.time.LocalDateTime
 
+/** The shared layout of an upcoming stay: campsite summary, dates (or a prompt to choose them) and two buttons. */
 @Composable
 private fun UpcomingCard(
     campsite: Campsite,
@@ -53,6 +54,7 @@ private fun UpcomingCard(
     }
 }
 
+/** An upcoming reservation, with buttons to message the owner or cancel. */
 @Composable
 fun ReservationCard(
     reservation: Reservation,
@@ -71,6 +73,7 @@ fun ReservationCard(
     modifier = modifier,
 )
 
+/** A reservation at a campsite that no longer exists, shown with the name saved on the reservation. */
 @Composable
 fun DelistedReservationCard(reservation: Reservation, modifier: Modifier = Modifier) {
     CortexOutlinedCard(modifier) {
@@ -89,6 +92,7 @@ fun DelistedReservationCard(reservation: Reservation, modifier: Modifier = Modif
     }
 }
 
+/** A lottery win whose dates haven't been picked, with buttons to choose dates or decline. */
 @Composable
 fun BookingOfferCard(
     lottery: Lottery,
@@ -107,12 +111,18 @@ fun BookingOfferCard(
     modifier = modifier,
 )
 
+/**
+ * A finished, cancelled or rejected stay. Finished stays show their rating and review.
+ *
+ * @param onRate called with the stars when a star is tapped; keeps any existing review text
+ * @param onReview opens the review dialog
+ */
 @Composable
 fun PastReservationCard(
     reservation: Reservation,
     campsite: Campsite,
-    onRate: (Int) -> Unit,      // quick star tap, keeps any existing review text
-    onReview: () -> Unit,       // opens the review dialog
+    onRate: (Int) -> Unit,
+    onReview: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     CortexOutlinedCard(modifier) {
@@ -154,6 +164,7 @@ fun PastReservationCard(
     }
 }
 
+/** A lottery the camper entered, with its draw date and how it turned out for them. */
 @Composable
 fun LotteryEntryCard(
     lottery: Lottery,
@@ -195,6 +206,14 @@ fun LotteryEntryCard(
     }
 }
 
+/**
+ * A lottery on a campsite's page: its dates and numbers, where the camper stands, and the
+ * button that fits (enter, leave, join or leave the waitlist).
+ *
+ * @param userId the camper viewing it
+ * @param onDetails opens the lottery's details
+ * @param note shown on campsites that aren't the lottery's featured one
+ */
 @Composable
 fun CampsiteLotteryCard(
     lottery: Lottery,
@@ -205,7 +224,7 @@ fun CampsiteLotteryCard(
     onLeaveWaitlist: () -> Unit,
     onDetails: () -> Unit,
     modifier: Modifier = Modifier,
-    note: String? = null, // shown on campsites that aren't the lottery's featured one
+    note: String? = null,
 ) {
     val colors = CortexTheme.colors
     val waitlistText = if (lottery.hasWaitlist) "Waitlist: ${lottery.waitlistSummary}" else "Waitlist off"

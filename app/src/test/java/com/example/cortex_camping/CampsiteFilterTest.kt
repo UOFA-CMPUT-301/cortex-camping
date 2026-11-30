@@ -1,10 +1,3 @@
-/*
- * CampsiteFilterTest.kt
- *
- * Unit tests for CampsiteFilter
- * Uses real Alberta campgrounds with made up availability for May 2027
- */
-
 package com.example.cortex_camping
 
 import com.example.cortex_camping.model.AvailabilitySchedule
@@ -15,6 +8,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
+/**
+ * Unit tests for [com.example.cortex_camping.model.CampsiteFilter].
+ * Uses real Alberta campgrounds with made-up availability for May 2027.
+ */
 class CampsiteFilterTest {
 
     private fun may(day: Int) = LocalDate.of(2027, 5, day)
