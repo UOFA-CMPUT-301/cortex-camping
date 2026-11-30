@@ -45,6 +45,7 @@ import com.example.cortex_camping.model.Admin
 import com.example.cortex_camping.model.AdminRepository
 import com.example.cortex_camping.repository.CampsiteOwnerRepository
 import com.example.cortex_camping.model.CampsiteReview
+import com.google.firebase.firestore.firestore
 
 enum class Role(val label: String) { User("Camper"), Owner("Campsite owner"), Admin("Admin") }
 
@@ -160,15 +161,35 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
      * or removed.
      */
     private fun saveProfile(current: Entrant, updated: Entrant, image: String?, onSaved: () -> Unit, onError: (String) -> Unit) {
+        val name = updated.name
+        val email = updated.email
         val stored = current.profileImageUrl
+
+        // function to update owner profile if the entrant has one
+        fun updateOwnerIfExists() {
+            val db = com.google.firebase.Firebase.firestore
+            db.collection("owners").document(deviceId).get().addOnSuccessListener { doc ->
+                if (doc.exists()) {
+                    db.collection("owners").document(deviceId).update(
+                        mapOf("name" to name, "email" to email)
+                    )
+                }
+            }
+        }
+
         when (val change = ProfileImageChange.between(stored, image)) {
             ProfileImageChange.Keep -> {
-                entrantRepository.saveOrUpdateEntrant(deviceId, updated.copy(profileImageUrl = stored))
+                entrantRepository.saveOrUpdateEntrant(deviceId, updated.copy(profileImageUrl = stored)) { error ->
+                    if (error == null) updateOwnerIfExists()
+                }
                 onSaved()
             }
             ProfileImageChange.Remove -> {
                 entrantRepository.saveOrUpdateEntrant(deviceId, updated.copy(profileImageUrl = null)) { error ->
-                    if (error == null) imageRepository.delete(stored)
+                    if (error == null) {
+                        imageRepository.delete(stored)
+                        updateOwnerIfExists()
+                    }
                 }
                 onSaved()
             }
@@ -192,7 +213,12 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
                     return@launch
                 }
                 entrantRepository.saveOrUpdateEntrant(deviceId, updated.copy(profileImageUrl = uploaded)) { error ->
-                    imageRepository.delete(if (error == null) stored else uploaded)
+                    if (error == null) {
+                        imageRepository.delete(stored)
+                        updateOwnerIfExists()
+                    } else {
+                        imageRepository.delete(uploaded)
+                    }
                 }
                 onSaved()
             }
