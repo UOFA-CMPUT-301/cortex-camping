@@ -122,7 +122,7 @@ fun AdminDashboardScreen(
         item { InfoActionCard("Manage Campsites", listOf("Review campsite listings and details."), "Open campsites", onCampsites) }
         item { InfoActionCard("Manage Users", listOf("Manage owners and user profiles."), "Open users", onUsers) }
         item { InfoActionCard("Manage Images", listOf("Review images uploaded to campsites."), "Open images", onImages) }
-        item { InfoActionCard("Manage Ratings", listOf("Review and remove campsite ratings."), "Open ratings", onReviews) }
+        item { InfoActionCard("Manage Reviews", listOf("Review and remove campsite ratings and written reviews."), "Open reviews", onReviews) }
         item { InfoActionCard("Communications Log", listOf("View all sent notifications and messages."), "View logs", onLogs) }
         item { InfoActionCard("Manage Reports", listOf("Review reported Trailside clips and comments."), "Open reports", onReports) }
     }
@@ -239,13 +239,27 @@ fun AdminReviewsScreen(
     onBack: () -> Unit,
     onDelete: (com.example.cortex_camping.model.Reservation) -> Unit,
 ) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var viewing by rememberSaveable { mutableStateOf<String?>(null) }
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
-    AdminScaffold("Manage Ratings", onBack) {
-        item { SectionTitle("All ratings · ${reservations.size}") }
-        if (reservations.isEmpty()) item {
-            Text("No ratings yet.", color = CortexTheme.colors.textSecondary)
+    val visible = reservations.filter { reservation ->
+        listOf(
+            campsite(reservation.campsiteId)?.name.orEmpty(),
+            entrantName(reservation.userId),
+            reservation.review,
+            reservation.bookingId,
+        ).any { it.contains(query.trim(), ignoreCase = true) }
+    }
+    AdminScaffold("Manage Reviews", onBack) {
+        searchItem("Search reviews", "Search campsite, camper, review or booking", query) { query = it }
+        item { SectionTitle("Reviews & ratings · ${visible.size}") }
+        if (visible.isEmpty()) item {
+            Text(
+                if (reservations.isEmpty()) "No reviews or ratings yet." else "No reviews match your search.",
+                color = CortexTheme.colors.textSecondary,
+            )
         }
-        items(reservations, key = { it.bookingId }) { reservation ->
+        items(visible, key = { it.bookingId }) { reservation ->
             val site = campsite(reservation.campsiteId)
             ManagementCard(
                 title = site?.name ?: "Removed campsite",
@@ -257,8 +271,19 @@ fun AdminReviewsScreen(
                     Text("“${reservation.review}”", style = MaterialTheme.typography.bodyMedium, color = CortexTheme.colors.textPrimary)
                 }
                 Text("Booking: ${reservation.bookingId}", style = MaterialTheme.typography.bodySmall)
-                CortexButton("Remove review", { pending = reservation.bookingId }, Modifier.fillMaxWidth())
+                ActionPair("View details", { viewing = reservation.bookingId }, "Remove review", { pending = reservation.bookingId })
             }
+        }
+    }
+    viewing?.let { id ->
+        val reservation = reservations.firstOrNull { it.bookingId == id }
+        if (reservation == null) { viewing = null; return@let }
+        InfoDialog("Review details", { viewing = null }) {
+            Text(campsite(reservation.campsiteId)?.name ?: "Removed campsite", style = MaterialTheme.typography.titleMedium)
+            Text("By ${entrantName(reservation.userId)} · ${reservation.rating} stars", style = MaterialTheme.typography.bodyMedium)
+            Text("${reservation.checkIn} – ${reservation.checkOut}", style = MaterialTheme.typography.bodySmall)
+            Text(reservation.review.ifBlank { "Rating only — no written review." }, style = MaterialTheme.typography.bodyMedium)
+            Text("Booking: ${reservation.bookingId}", style = MaterialTheme.typography.bodySmall)
         }
     }
     pending?.let { id ->
