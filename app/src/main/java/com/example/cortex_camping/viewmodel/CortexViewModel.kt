@@ -270,16 +270,17 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         checkOut: LocalDate,
         onResult: (String?) -> Unit = {}
     ) {
+        val site = campsite(campsiteId)
         val reservation = Reservation(
             bookingId = UUID.randomUUID().toString(),
             campsiteId = campsiteId,
             userId = deviceId,
             lotteryId = lottery.id,
             checkIn = checkIn,
-            checkOut = checkOut
+            checkOut = checkOut,
+            campsiteName = site?.name.orEmpty()
         )
         // check so the user gets an instant message; claimWin re-checks everything on the server
-        val site = campsite(campsiteId)
         if (site != null && (0 until reservation.nights).any { checkIn.plusDays(it.toLong()) in takenDates(site) }) {
             onResult("Some of those nights are already taken.")
             return
@@ -737,7 +738,7 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
 
     // Completion callbacks report the server result to the confirmation flow.
     fun deleteCampsite(campsite: Campsite, onResult: (String?) -> Unit) {
-        moderationRepository.deleteCampsite(campsite.campsiteId) { error ->
+        moderationRepository.deleteCampsite(campsite.campsiteId, campsite.name) { error ->
             if (error == null) imageRepository.delete(campsite.imageUrl)
             onResult(error)
         }

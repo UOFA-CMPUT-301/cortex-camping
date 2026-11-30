@@ -72,6 +72,24 @@ fun ReservationCard(
 )
 
 @Composable
+fun DelistedReservationCard(reservation: Reservation, modifier: Modifier = Modifier) {
+    CortexOutlinedCard(modifier) {
+        CampsiteSummaryHeader(
+            Campsite(name = reservation.campsiteName.ifBlank { "Delisted campsite" }),
+            "This campsite was delisted",
+            nightsGuests(reservation.nights, reservation.guests),
+            status = ReservationStatus.CANCELLED.label.takeIf { reservation.isWithdrawn || reservation.isActive() },
+            statusColor = CortexTheme.colors.error,
+        )
+        CortexDivider()
+        Text(
+            formatStay(reservation.checkIn, reservation.checkOut), style = CortexTheme.emphasized.bodyMedium,
+            color = CortexTheme.colors.textPrimary, modifier = Modifier.padding(12.dp),
+        )
+    }
+}
+
+@Composable
 fun BookingOfferCard(
     lottery: Lottery,
     campsite: Campsite,

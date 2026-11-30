@@ -28,6 +28,7 @@ import com.example.cortex_camping.ui.components.BookingOfferCard
 import com.example.cortex_camping.ui.components.CortexConfirmDialog
 import com.example.cortex_camping.ui.components.CortexHomeTopBar
 import com.example.cortex_camping.ui.components.CortexSegmentedToggle
+import com.example.cortex_camping.ui.components.DelistedReservationCard
 import com.example.cortex_camping.ui.components.PastReservationCard
 import com.example.cortex_camping.ui.components.ReservationCard
 import com.example.cortex_camping.ui.components.ResultsHeading
@@ -61,7 +62,7 @@ fun ReservationsScreen(
     var pendingDecline by rememberSaveable { mutableStateOf<String?>(null) }
     var reviewing by rememberSaveable { mutableStateOf<String?>(null) }
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
-    val count = if (tab == 0) upcoming.size + offers.size else past.size
+    val count = if (tab == 0) upcoming.size + offers.count { offerCampsite(it) != null } else past.size
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -94,12 +95,12 @@ fun ReservationsScreen(
                     BookingOfferCard(lottery, site, onChooseDates = { onChooseDates(lottery) }, onDecline = { pendingDecline = lottery.id })
                 }
                 items(upcoming, key = { it.bookingId }) { r ->
-                    val site = campsite(r.campsiteId) ?: return@items
+                    val site = campsite(r.campsiteId) ?: return@items DelistedReservationCard(r)
                     ReservationCard(r, site, onMessageOwner = { onMessageOwner(r) }, onCancel = { pendingCancel = r.bookingId })
                 }
             } else {
                 items(past, key = { it.bookingId }) { r ->
-                    val site = campsite(r.campsiteId) ?: return@items
+                    val site = campsite(r.campsiteId) ?: return@items DelistedReservationCard(r)
                     PastReservationCard(
                         r, site,
                         onRate = { stars -> onRate(r, stars, r.review) },
