@@ -1,6 +1,11 @@
 package com.example.cortex_camping.ui.screens
 
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,14 +27,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import com.example.cortex_camping.model.Entrant
 import com.example.cortex_camping.ui.components.CortexBackTopBar
 import com.example.cortex_camping.ui.components.CortexButton
@@ -45,6 +53,8 @@ import com.example.cortex_camping.ui.components.ProfileFormCard
 import com.example.cortex_camping.ui.components.ProfileFormState
 import com.example.cortex_camping.ui.components.SectionTitle
 import com.example.cortex_camping.ui.components.SwitchRow
+import com.example.cortex_camping.ui.components.rememberSystemNotificationsEnabled
+import com.example.cortex_camping.push.PushNotifications
 import com.example.cortex_camping.ui.theme.CortexTheme
 import com.example.cortex_camping.ui.components.GuidelinesPolicy
 
@@ -64,6 +74,40 @@ fun ProfileScreen(
     val colors = CortexTheme.colors
     var confirmDelete by rememberSaveable { mutableStateOf(startWithDeleteDialog) }
     var showGuidelines by rememberSaveable { mutableStateOf(false) }
+
+    // android's notification setting is the more important one: the app can't show anything while it's off
+    val context = LocalContext.current
+    val systemOn by rememberSystemNotificationsEnabled()
+    val currentEntrant by rememberUpdatedState(entrant)
+    // set when the user turns notifications on while Android has them off, until Android allows them
+    var pendingEnable by rememberSaveable { mutableStateOf(false) }
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            pendingEnable = false
+            onPrefsChange(currentEntrant.copy(notificationsEnabled = true))
+        }
+    }
+    // the user came back from Android's settings with notifications allowed: turn them on here too
+    LaunchedEffect(systemOn) {
+        if (systemOn && pendingEnable) {
+            pendingEnable = false
+            if (!currentEntrant.notificationsEnabled) onPrefsChange(currentEntrant.copy(notificationsEnabled = true))
+        }
+    }
+    val openSystemSettings = { context.startActivity(PushNotifications.settingsIntent(context)) }
+    val onMasterChange = { on: Boolean ->
+        if (on && !systemOn) {
+            pendingEnable = true
+            val activity = context.findActivity()
+            // Android only shows its permission dialog again after a first "no"; after that, or on
+            // Android 12 and older, the only way is the settings page
+            val canAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && activity != null &&
+                    ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
+            if (canAsk) askPermission.launch(Manifest.permission.POST_NOTIFICATIONS) else openSystemSettings()
+        } else {
+            onPrefsChange(entrant.copy(notificationsEnabled = on))
+        }
+    }
     Scaffold(
         topBar = { CortexBackTopBar("Profile & Settings", onBack) },
         containerColor = colors.surfaceBase,
@@ -97,8 +141,21 @@ fun ProfileScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionTitle("Notification settings")
                 GroupedSurface {
-                    val all = entrant.notificationsEnabled
-                    SwitchRow("Enable notifications", "Manage all app notifications", all, { onPrefsChange(entrant.copy(notificationsEnabled = it)) })
+                    if (!systemOn) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "Notifications are turned off for Cortex Camping in your Android settings, so none will arrive.",
+                                style = MaterialTheme.typography.bodySmall, color = colors.textSecondary,
+                            )
+                            CortexButton("Open Android settings", openSystemSettings, style = CortexButtonStyle.Outlined, size = CortexButtonSize.XSmall)
+                        }
+                        CortexDivider()
+                    }
+                    val all = systemOn && entrant.notificationsEnabled
+                    SwitchRow(
+                        "Enable notifications", if (systemOn) "Manage all app notifications" else "Off in Android settings",
+                        all, onMasterChange,
+                    )
                     CortexDivider()
                     SwitchRow(
                         "Lottery notifications", "Draw results and entry updates · ${if (entrant.lotteryNotifications) "On" else "Off"}",
@@ -153,6 +210,12 @@ private fun LabeledValue(label: String, value: String, modifier: Modifier = Modi
         Text(label, style = MaterialTheme.typography.bodySmall, color = CortexTheme.colors.textSecondary)
         Text(value, style = MaterialTheme.typography.bodyMedium, color = CortexTheme.colors.textPrimary)
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 /** Figma frame "Edit Profile" */
