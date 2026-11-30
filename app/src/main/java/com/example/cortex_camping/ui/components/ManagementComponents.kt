@@ -68,6 +68,14 @@ import java.time.YearMonth
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
+/**
+ * A card for managing one item: a header with an optional picture, title, subtitle and meta
+ * line, and a footer below a divider for actions.
+ *
+ * @param leading draws the picture on the left, given the modifier to size it with; null for none
+ * @param trailing shown to the right of the title, e.g. a status
+ * @param footer the actions under the header
+ */
 @Composable
 fun ManagementCard(
     title: String,
@@ -101,6 +109,12 @@ fun ManagementCard(
     }
 }
 
+/**
+ * A card with a title, a few lines of detail and one action button.
+ *
+ * @param lines detail lines; the first is slightly larger than the rest
+ * @param body an optional longer paragraph under the lines
+ */
 @Composable
 fun InfoActionCard(
     title: String,
@@ -127,6 +141,7 @@ fun InfoActionCard(
     }
 }
 
+/** Two equal-width buttons side by side: a brand-outlined one and a red one. */
 @Composable
 fun ActionPair(
     primary: String, onPrimary: () -> Unit,
@@ -138,6 +153,7 @@ fun ActionPair(
     }
 }
 
+/** A placeholder picture with a generic account icon, for a [ManagementCard]. */
 @Composable
 fun AvatarSlot(modifier: Modifier) {
     Box(modifier.background(CortexTheme.colors.surfaceDefault), contentAlignment = Alignment.Center) {
@@ -145,6 +161,7 @@ fun AvatarSlot(modifier: Modifier) {
     }
 }
 
+/** The bar at the bottom of a form, with Cancel and a main action button. */
 @Composable
 fun FormActionBar(primaryLabel: String, onPrimary: () -> Unit, onCancel: () -> Unit, primaryEnabled: Boolean = true) {
     Row(
@@ -163,16 +180,24 @@ fun FormActionBar(primaryLabel: String, onPrimary: () -> Unit, onCancel: () -> U
 private val dateTimeFormat = DateTimeFormatter.ofPattern("MM/dd/yyyy · h:mm a")
 private val dateOnlyFormat = DateTimeFormatter.ofPattern("MM/dd/yyyy")
 
+/** A read-only field showing a date and time. Tapping it opens a date picker, then a time picker. */
 @Composable
 fun DateTimeField(label: String, value: LocalDateTime, onChange: (LocalDateTime) -> Unit, modifier: Modifier = Modifier) {
     PickerField(label, value.format(dateTimeFormat), value.toLocalDate(), value.toLocalTime(), { d, t -> onChange(LocalDateTime.of(d, t!!)) }, modifier)
 }
 
+/** A read-only field showing a date. Tapping it opens a date picker. */
 @Composable
 fun DateField(label: String, value: LocalDate, onChange: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
     PickerField(label, value.format(dateOnlyFormat), value, null, { d, _ -> onChange(d) }, modifier)
 }
 
+/**
+ * A read-only field that opens a date picker when tapped, then a time picker if [time] isn't null.
+ *
+ * @param text what the field shows
+ * @param onPicked called with the picked date, and the picked time or null
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PickerField(
@@ -227,6 +252,13 @@ private fun PickerField(
     }
 }
 
+/**
+ * Pick any number of [options].
+ *
+ * @param options pairs of ID and label
+ * @param selected the IDs ticked when the dialog opens
+ * @param onConfirm called with the ticked IDs when Done is tapped
+ */
 @Composable
 fun MultiSelectDialog(
     title: String,
@@ -258,7 +290,14 @@ fun MultiSelectDialog(
     )
 }
 
-/** Pick exactly one of [options]. Done stays off until something is picked. */
+/**
+ * Pick exactly one of [options]. Done stays off until something is picked.
+ *
+ * @param message shown above the options, or null for none
+ * @param options pairs of ID and label
+ * @param selected the ID picked when the dialog opens, or null for none
+ * @param onConfirm called with the picked ID when Done is tapped
+ */
 @Composable
 fun SingleSelectDialog(
     title: String,
@@ -292,6 +331,7 @@ fun SingleSelectDialog(
     )
 }
 
+/** A dialog with a title, some content and a Close button. */
 @Composable
 fun InfoDialog(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     AlertDialog(
@@ -303,6 +343,7 @@ fun InfoDialog(title: String, onDismiss: () -> Unit, content: @Composable Column
     )
 }
 
+/** Shows a QR code that opens [campsite]'s details, with a button to save it as a PNG. */
 @Composable
 fun QrCodeDialog(campsite: Campsite, onDismiss: () -> Unit) {
     val link = "cortexcamping://campsite/${campsite.campsiteId}"
@@ -333,6 +374,13 @@ fun QrCodeDialog(campsite: Campsite, onDismiss: () -> Unit) {
     }
 }
 
+/**
+ * A calendar of a campsite's blocked and booked dates.
+ *
+ * @param blocked the dates shown in red
+ * @param editable true lets the owner tap dates to block or reopen them and save
+ * @param onSave called with the new blocked dates
+ */
 @Composable
 fun AvailabilityDialog(
     title: String,

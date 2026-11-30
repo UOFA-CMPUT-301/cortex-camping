@@ -1,10 +1,3 @@
-/*
- * MyClipsScreen.kt
- *
- * The My clips page: a grid of every clip the user has posted.
- * Tapping a clip lets them edit (#124) or delete (#123) it.
- */
-
 package com.example.cortex_camping.ui.screens.trailside
 
 import androidx.compose.foundation.background
@@ -53,6 +46,7 @@ import com.example.cortex_camping.viewmodel.MyClipsViewModel
 
 /**
  * Loads the user's clips, shows the My clips page, and handles editing and deleting.
+ * Tapping a clip opens a menu to edit or delete it.
  *
  * @param userId this device's id
  * @param authorName the user's name, shown at the top
@@ -117,8 +111,13 @@ fun MyClipsRoute(
 }
 
 
-// A grid of the user's clips with their name and totals at the top.
-
+/**
+ * A grid of the user's clips with their name and totals at the top.
+ *
+ * @param totalLikes likes across all of the user's clips
+ * @param onClipClick called when a clip is tapped
+ * @param onPost opens the Post a clip screen
+ */
 @Composable
 fun MyClipsScreen(
     clips: List<TrailClip>,
@@ -175,7 +174,7 @@ fun MyClipsScreen(
     }
 }
 
-// one thumbnail in the grid, with its like count in the corner
+/** One thumbnail in the grid, with its like count in the corner. */
 @Composable
 private fun ClipTile(clip: TrailClip, onClick: () -> Unit) {
     Box(Modifier.aspectRatio(9f / 16f).background(Color.Black).clickable(onClick = onClick)) {

@@ -1,9 +1,3 @@
-/*
- * AdminReportsScreen.kt
- *
- * The admin's queue of reported Trailside clips and comments.
- */
-
 package com.example.cortex_camping.ui.screens.admin
 
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,10 +25,12 @@ import java.time.format.DateTimeFormatter
 
 private val timeFormat = DateTimeFormatter.ofPattern("MMM d, h:mm a")
 
+/** Formats epoch milliseconds like "Mar 5, 3:45 PM". */
 private fun Long.asTime(): String = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).format(timeFormat)
 
 /**
- * Loads the open reports and handles dismissing them or removing what was reported.
+ * The admin's queue of reported Trailside clips and comments. Loads the open reports and
+ * handles dismissing them or removing what was reported.
  *
  * @param authorName the name of whoever posted the reported clip or comment
  * @param onViewClip opens Trailside on the reported clip
@@ -48,7 +44,7 @@ fun AdminReportsRoute(
     onMessage: (String) -> Unit,
     vm: AdminReportsViewModel = viewModel(factory = AdminReportsViewModel.factory()),
 ) {
-    var removing by rememberSaveable { mutableStateOf<String?>(null) } // the group's key
+    var removing by rememberSaveable { mutableStateOf<String?>(null) } // key of the group being removed
     val groups = vm.groups
 
     AdminScaffold("Manage Reports", onBack) {

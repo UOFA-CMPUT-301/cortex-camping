@@ -54,7 +54,14 @@ import androidx.compose.material3.Icon
 import com.example.cortex_camping.viewmodel.Role
 
 
-/** Figma frame "Browse" */
+/**
+ * The camper's Browse tab: search campsites and filter them by group size, location and dates.
+ * Figma frame "Browse".
+ *
+ * @param campsites every campsite to search
+ * @param unreadNotifications shows a badge on the bell when above 0
+ * @param contentPadding padding from the surrounding scaffold, e.g. for the bottom bar
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BrowseScreen(
@@ -80,7 +87,7 @@ fun BrowseScreen(
         CampsiteFilter(query, minGuests, location, checkIn, checkOut).filterCampsites(campsites)
 
 
-    // Location menu, every location has a campsite
+    // every location that has a campsite, for the Location menu
     val locations = campsites.map { it.location }.filter { it.isNotBlank() }.distinct()
     val start = checkIn
     val end = checkOut
@@ -135,7 +142,6 @@ fun BrowseScreen(
                         DropdownMenu(
                             expanded = filterOpen,
                             onDismissRequest = { filterOpen = false }) {
-                            // Group size, the picked one has a check mark
                             MenuHeading("Group size")
                             listOf(0, 2, 4, 6).forEach { n ->
                                 DropdownMenuItem(
@@ -145,7 +151,6 @@ fun BrowseScreen(
                                 )
                             }
 
-                            // Location
                             HorizontalDivider()
                             MenuHeading("Location")
                             DropdownMenuItem(
@@ -167,7 +172,6 @@ fun BrowseScreen(
                                 )
                             }
 
-                            // Dates, closes the menu and opens the date dialog
                             HorizontalDivider()
                             MenuHeading("Dates")
                             DropdownMenuItem(
@@ -220,7 +224,7 @@ fun BrowseScreen(
     }
 }
 
-// small grey title for each part of the Filter menu
+/** A small grey title for each part of the Filter menu. */
 @Composable
 private fun MenuHeading(text: String) {
     Text(
@@ -231,7 +235,12 @@ private fun MenuHeading(text: String) {
     )
 }
 
-// Lets the user choose their check-in and check-out dates
+/**
+ * Lets the user choose check-in and check-out dates, from today up to a year ahead.
+ *
+ * @param onApply called with the check-in and check-out dates
+ * @param onClear called to remove the date filter
+ */
 @Composable
 private fun PickDates(
     checkIn: LocalDate?,
@@ -283,7 +292,6 @@ private fun PickDates(
         DateRangeCalendar(
             month = month,
             windowStart = today,
-            // Allow dates up to one year from today
             windowEnd = today.plusYears(1),
             taken = emptySet(),
             start = start,
@@ -298,7 +306,6 @@ private fun PickDates(
                 }
             },
 
-            // Only allow going back if it is after the current month
             onPrevMonth = if (month.isAfter(YearMonth.from(today))) {
                 {
                     month = month.minusMonths(1)
@@ -307,7 +314,6 @@ private fun PickDates(
                 null
             },
 
-            // Stop at the last month available for selection
             onNextMonth = if (month.isBefore(YearMonth.from(today.plusYears(1)))) {
                 {
                     month = month.plusMonths(1)

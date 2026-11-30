@@ -82,8 +82,15 @@ import com.example.cortex_camping.ui.theme.CortexTheme
 import com.example.cortex_camping.viewmodel.Role
 import java.time.LocalDate
 
+/**
+ * A reservation at one of the owner's campsites, with the guest's name.
+ *
+ * @property reservation the reservation
+ * @property guestName the camper who booked it
+ */
 data class GuestReservation(val reservation: Reservation, val guestName: String)
 
+/** The layout shared by the owner's main tabs: a top bar with the role switcher, chats and notifications, over a list. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun OwnerTabScaffold(
@@ -124,6 +131,7 @@ private fun OwnerTabScaffold(
 }
 private typealias LazyListContent = androidx.compose.foundation.lazy.LazyListScope.() -> Unit
 
+/** A section title with a button on the right. */
 @Composable
 private fun HeadingWithAction(title: String, action: String, onAction: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -132,7 +140,15 @@ private fun HeadingWithAction(title: String, action: String, onAction: () -> Uni
     }
 }
 
-/** Figma frame "My Campsites" */
+/**
+ * The owner's My Campsites tab: every campsite they listed, or just the ones in an ongoing
+ * lottery, with buttons to view, edit, show the QR code and see booked dates.
+ * Figma frame "My Campsites".
+ *
+ * @param hasOngoingLottery true if a campsite is in a lottery that hasn't been drawn
+ * @param bookedDates the nights at a campsite that can't be booked
+ * @param unread shows a badge on the bell when above 0
+ */
 @Composable
 fun OwnerCampsitesScreen(
     campsites: List<Campsite>,
@@ -180,7 +196,11 @@ fun OwnerCampsitesScreen(
     }
 }
 
-/** What the owner sees for one of their campsites, everything on it is read-only until they hit edit */
+/**
+ * What the owner sees for one of their campsites. Everything on it is read-only until they tap edit.
+ *
+ * @param bookedDates the nights shown in the availability calendar
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OwnerCampsiteDetailsScreen(
@@ -241,7 +261,14 @@ fun OwnerCampsiteDetailsScreen(
     }
 }
 
-/** Figma frame "Reservations" in Owner */
+/**
+ * The owner's Reservations tab: guests' reservations at their campsites, split into upcoming,
+ * past, and rejected or cancelled. Upcoming reservations can be rejected.
+ * Figma frame "Reservations" in Owner.
+ *
+ * @param campsite looks up a campsite by ID, or null if it no longer exists
+ * @param onReject called with the reservation and the owner's reason, which may be blank
+ */
 @Composable
 fun OwnerReservationsScreen(
     reservations: List<GuestReservation>,
@@ -325,6 +352,12 @@ fun OwnerReservationsScreen(
     }
 }
 
+/**
+ * Asks the owner to confirm rejecting a reservation, with an optional reason for the guest.
+ *
+ * @param fromLottery true if the stay was a lottery win, which changes the explanation
+ * @param onReject called with the trimmed reason
+ */
 @Composable
 private fun RejectReservationDialog(guestName: String, fromLottery: Boolean, onReject: (String) -> Unit, onDismiss: () -> Unit) {
     var reason by rememberSaveable { mutableStateOf("") }
@@ -347,7 +380,14 @@ private fun RejectReservationDialog(guestName: String, fromLottery: Boolean, onR
     }
 }
 
-/** What an owner can do with a lottery shared between several owners. */
+/**
+ * What an owner can do with a lottery shared between several owners.
+ *
+ * @property invite invites the owner with the given email
+ * @property respond accepts (true) or declines (false) an invite
+ * @property setMyCampsites sets which of this owner's campsites are listed
+ * @property removeOwner removes an owner, cancels their invite, or lets this owner leave
+ */
 data class SharedLotteryActions(
     val invite: (Lottery, String) -> Unit,
     val respond: (Lottery, Boolean) -> Unit,
@@ -355,7 +395,22 @@ data class SharedLotteryActions(
     val removeOwner: (Lottery, String) -> Unit,
 )
 
-/** Figma frame "Lotteries" in Owner */
+/**
+ * The owner's Lotteries tab: invites to other owners' lotteries, then every lottery they're
+ * part of. The creator can update, draw, cancel and share a lottery; other owners can manage
+ * their own campsites in it or leave. Figma frame "Lotteries" in Owner.
+ *
+ * @param invites lotteries this owner has been invited to but hasn't answered
+ * @param userId this owner
+ * @param myCampsites every campsite this owner listed
+ * @param campsite looks up a campsite by ID, or null if it no longer exists
+ * @param entrantName looks up a camper's name, for the waitlist
+ * @param ownerName looks up an owner's name
+ * @param onUpdate opens the edit form for a lottery
+ * @param onRunDraw runs a lottery's draw once entry has closed
+ * @param onCancel cancels a lottery before its draw
+ * @param shared actions for lotteries shared with other owners
+ */
 @Composable
 fun OwnerLotteriesScreen(
     lotteries: List<Lottery>,
@@ -580,6 +635,7 @@ fun OwnerLotteriesScreen(
     }
 }
 
+/** One owner in the Owners dialog, with an optional action like Remove. */
 @Composable
 private fun OwnerRow(name: String, detail: String, action: String?, onAction: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -593,6 +649,7 @@ private fun OwnerRow(name: String, detail: String, action: String?, onAction: ()
     }
 }
 
+/** Asks for the registered email of the owner to invite to a lottery. */
 @Composable
 private fun InviteOwnerDialog(lotteryName: String, onInvite: (String) -> Unit, onDismiss: () -> Unit) {
     var email by rememberSaveable { mutableStateOf("") }
@@ -614,7 +671,13 @@ private fun InviteOwnerDialog(lotteryName: String, onInvite: (String) -> Unit, o
     }
 }
 
-/** Figma frames "Owner Notifications - Received" and "Owner Notifications - Sent" */
+/**
+ * The owner's notifications, with tabs for what they received and what they sent to campers.
+ * Viewing the Received tab marks it all as read.
+ * Figma frames "Owner Notifications - Received" and "Owner Notifications - Sent".
+ *
+ * @param initialTab 0 for Received, 1 for Sent
+ */
 @Composable
 fun OwnerNotificationsScreen(
     received: List<AppNotification>,

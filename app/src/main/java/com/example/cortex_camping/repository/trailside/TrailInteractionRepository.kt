@@ -9,12 +9,23 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.firestore
 
+/** Records what a user does with Trailside clips, for recommendations. */
 interface TrailInteractionRepository {
+    /** The user's interactions, newest first. */
     val interactions: List<TrailInteraction>
+
+    /** Saves an interaction. Interactions for other users or without a clip are ignored. */
     fun record(interaction: TrailInteraction)
+
+    /** Stops listening. */
     fun close()
 }
 
+/**
+ * [TrailInteractionRepository] backed by the "trailInteractions" Firestore collection.
+ *
+ * @param userId the user whose interactions are loaded and recorded
+ */
 class FirestoreTrailInteractionRepository(private val userId: String) : TrailInteractionRepository {
     private val interactionsRef = Firebase.firestore.collection(COLLECTION)
     private val _interactions = mutableStateListOf<TrailInteraction>()
@@ -46,6 +57,7 @@ class FirestoreTrailInteractionRepository(private val userId: String) : TrailInt
     override fun close() = registration.remove()
 
     companion object {
+        /** The Firestore collection interactions are stored in. */
         const val COLLECTION = "trailInteractions"
 
         /** A single read of [userId]'s interactions; an empty list if it fails. */

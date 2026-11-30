@@ -47,10 +47,21 @@ import com.example.cortex_camping.repository.CampsiteOwnerRepository
 import com.example.cortex_camping.model.CampsiteReview
 import com.google.firebase.firestore.firestore
 
+/**
+ * The role the app is being used as.
+ *
+ * @property label the name shown to the user
+ */
 enum class Role(val label: String) { User("Camper"), Owner("Campsite owner"), Admin("Admin") }
 
+/**
+ * The app's main view model. Holds the current user's profiles and exposes campsites,
+ * reservations, lotteries, messages, notifications and admin moderation to the UI.
+ * The user is identified by [deviceId].
+ */
 class CortexViewModel(application: Application) : AndroidViewModel(application) {
 
+    /** This device's ID, which identifies the user. */
     val deviceId: String = DeviceUtils.getDeviceId(application)
 
 
@@ -69,57 +80,69 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
     private val reservationRepository = ReservationRepository()
     private val notificationRepository = NotificationRepository()
 
-    // false until the entrant, owner and admin repositories have loaded,
-    // otherwise the app picks its start screen before it knows who the user is
+    /**
+     * False until the entrant, owner and admin repositories have loaded, so the app doesn't
+     * pick its start screen before it knows who the user is.
+     */
     val isLoaded: Boolean get() = entrantRepository.loaded && ownerRepository.loaded && adminRepository.loaded
 
+    /** The role the app is currently being used as. */
     var role by mutableStateOf(Role.User)
 
-    // Owner/profile startup routing is still handled separately.
+    /** The role the app starts in. Owner and profile startup routing is handled separately. */
     fun startingRole(): Role = Role.User
 
     // Current user
 
-    // looks up deviceId in the entrant database
+    /** This device's entrant profile, or null if it has none. */
     val entrant: Entrant? get() = entrantRepository.entrants.firstOrNull { it.id == deviceId }
 
-    // looks up deviceId in the owner database
+    /** This device's owner profile, or null if it has none. */
     val owner: CampsiteOwner? get() = ownerRepository.owners.firstOrNull { it.id == deviceId }
 
-    // looks up deviceId in the admin database
+    /** This device's admin profile, or null if it has none. */
     val admin: Admin? get() = adminRepository.admins.firstOrNull { it.id == deviceId }
 
+    /** True if this device has an admin profile. */
     val hasAdminProfile: Boolean get() = admin != null
 
+    /** True if the app is being used as an admin. */
     val isAdmin: Boolean get() = role == Role.Admin
 
+    /** The roles this device can log in as. */
     val availableRoles: List<Role> get() = RoleAccess.availableRoles(isRegistered, hasAdminProfile, owner != null)
 
+    /** True if this device has any profile to log in with. */
     val canLogIn: Boolean get() = RoleAccess.canLogIn(isRegistered, hasAdminProfile, owner != null)
+    /** The latest error loading user profiles for admins, or null. */
     val adminError: String? get() = moderationRepository.error
 
+    /** True if this device has an entrant profile. */
     val isRegistered: Boolean get() = entrant != null
 
+    /** The name of entrant [id], or "Camper" if unknown. */
     fun entrantName(id: String): String = entrantRepository.entrants
         .firstOrNull { it.id == id }
         ?.name
         ?.takeIf { it.isNotBlank() }
         ?: "Camper"
 
-    // Moderation profiles provide owner names on the admin browse screens.
+    /** The name of owner [id] for the admin screens, or "Campsite owner" if unknown. */
     fun ownerName(id: String): String = managedUsers.firstOrNull { it.isOwner && it.id == id }?.name ?: "Campsite owner"
 
     // Campsites
 
+    /** Every campsite. */
     val campsites: List<Campsite> get() = campsiteRepository.campsites
 
+    /** The campsite with [id], or null if it doesn't exist. */
     fun campsite(id: String): Campsite? = campsites.firstOrNull { it.campsiteId == id }
 
-    // nights the owner don't allow plus nights already booked are taken
+    /** Nights that can't be booked: the ones the owner blocked off plus the ones already booked. */
     fun takenDates(campsite: Campsite): Set<LocalDate> =
         campsite.availability.unavailableDates + reservationRepository.bookedDates(campsite.campsiteId)
 
-    // check-in dates a winner is allowed to book after winning
+    /** The check-in dates a winner of [lottery] can still book at [campsite]. */
     fun openCheckIns(lottery: Lottery, campsite: Campsite): List<LocalDate> =
         lottery.availableCheckIns(
             takenDates(campsite),
@@ -129,7 +152,12 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
 
     // Profile
 
-    // saves entrant data to the database, using deviceID as their id
+    /**
+     * Creates this device's entrant profile.
+     *
+     * @param image a picked profile picture to upload, or null for none
+     * @param onImageError called with a message if the picture couldn't be saved
+     */
     fun register(name: String, email: String, phone: String, image: String? = null, onImageError: (String) -> Unit = {}) {
         val newEntrant = Entrant(
             id = deviceId,
@@ -141,7 +169,13 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         if (image != null) saveProfile(newEntrant, newEntrant, image, onSaved = {}, onError = onImageError)
     }
 
-    // updates user profile in firebase
+    /**
+     * Saves changes to this device's entrant profile, and to its owner profile if it has one.
+     *
+     * @param image the picture to keep, a newly picked one to upload, or null to remove it
+     * @param onSaved called once the save has started
+     * @param onError called with a message if a new picture couldn't be read or uploaded
+     */
     fun updateProfile(
         name: String,
         email: String,
@@ -165,7 +199,7 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         val email = updated.email
         val stored = current.profileImageUrl
 
-        // function to update owner profile if the entrant has one
+        // keeps the owner profile's name and email in step with the entrant profile
         fun updateOwnerIfExists() {
             val db = com.google.firebase.Firebase.firestore
             db.collection("owners").document(deviceId).get().addOnSuccessListener { doc ->
@@ -225,16 +259,17 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    // saves the entrant's notification settings
+    /** Saves the entrant's notification settings. */
     fun updatePrefs(updated: Entrant) {
         entrantRepository.saveOrUpdateEntrant(deviceId, updated)
     }
 
+    /** Creates an entrant profile for this device if it should have one but doesn't. */
     fun ensureEntrant() {
         RoleAccess.entrantFor(deviceId, entrant, admin)?.let { entrantRepository.saveOrUpdateEntrant(deviceId, it) }
     }
 
-    // deletes user profile from firebase
+    /** Deletes this device's entrant profile and its picture. */
     fun deleteProfile() {
         val image = entrant?.profileImageUrl
         entrantRepository.deleteEntrant(deviceId)
@@ -246,22 +281,27 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
     private val myReservations: List<Reservation>
         get() = reservationRepository.reservations.filter { it.userId == deviceId }
 
-    // the entrant's active reservations
+    /** The entrant's active reservations, soonest first. */
     val upcomingReservations: List<Reservation>
         get() = myReservations.upcoming()
 
-    // the entrant's past reservations
+    /** The entrant's finished, cancelled and rejected reservations, most recent first. */
     val pastReservations: List<Reservation>
         get() = myReservations.past()
 
-    // lotteries the entrant won but hasn't picked dates for yet
+    /** Lotteries the entrant won but hasn't booked or declined yet. */
     val bookingOffers: List<Lottery>
         get() = lotteryRepository.lotteries.filter { it.hasOpenOffer(deviceId) }
 
+    /** The campsite the entrant entered [lottery] through. */
     fun offerCampsite(lottery: Lottery): Campsite? = lottery.entryFor(deviceId)?.campsiteId?.let(::campsite)
 
-    // books the win: the winner picks one of the lottery's campsites and their dates.
-    // The other campsites in the lottery are simply not taken.
+    /**
+     * Books a lottery win: the winner picks one of the lottery's campsites and their dates.
+     * The other campsites in the lottery are simply not taken.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     // TODO: let the owner know
     fun chooseDates(
         lottery: Lottery,
@@ -280,7 +320,7 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
             checkOut = checkOut,
             campsiteName = site?.name.orEmpty()
         )
-        // check so the user gets an instant message; claimWin re-checks everything on the server
+        // checked here so the user gets an instant message; claimWin re-checks everything on the server
         if (site != null && (0 until reservation.nights).any { checkIn.plusDays(it.toLong()) in takenDates(site) }) {
             onResult("Some of those nights are already taken.")
             return
@@ -294,12 +334,20 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
             onResult(error)
         }    }
 
-    // give the lottery win up
+    /**
+     * Gives up a lottery win.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun declineOffer(lottery: Lottery, onResult: (String?) -> Unit = {}) {
         lotteryRepository.declineWin(lottery.id, deviceId, onResult)
     }
 
-    // marks the reservation cancelled and frees its nights, then sends the entrant
+    /**
+     * Cancels one of the entrant's reservations, frees its nights and sends the entrant a confirmation.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     // TODO: let the owner know
     fun cancelReservation(reservation: Reservation, onResult: (String?) -> Unit = {}) {
         reservationRepository.cancel(reservation, deviceId) { error ->
@@ -311,7 +359,13 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    // saves the rating on the reservation and updates the campsite's average (US 01.13.01)
+    /**
+     * Rates one of the entrant's stays and updates the campsite's average (US 01.13.01).
+     *
+     * @param stars the rating, from 1 to 5
+     * @param review the written review, may be blank
+     * @param onResult gets null on success, or why it couldn't be saved
+     */
     fun rate(reservation: Reservation, stars: Int, review: String = "", onResult: (String?) -> Unit = {}) {
         val current = reservationRepository.reservations.firstOrNull { it.bookingId == reservation.bookingId }
         if (current == null) { onResult("We couldn't find that reservation."); return }
@@ -320,7 +374,7 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         reservationRepository.rate(current, deviceId, stars, review, onResult)
     }
 
-    // reviews shown on a campsite's page, newest stay first
+    /** The reviews shown on a campsite's page, newest stay first. */
     fun reviewsFor(campsiteId: String): List<CampsiteReview> =
         reservationRepository.reservations
             .filter { it.campsiteId == campsiteId && it.rating != 0 }
@@ -328,7 +382,7 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
             .map { CampsiteReview(it.bookingId, entrantName(it.userId), it.rating, it.review, it.checkOut) }
     // Lotteries (entrant)
 
-    // lotteries the entrant has entered
+    /** Lotteries the entrant has entered. */
     val myLotteries: List<Lottery>
         get() = lotteryRepository.lotteries.filter {
         it.entryFor(deviceId) != null
@@ -337,13 +391,17 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
     private val lotteryRepository = LotteryRepository()
     private val messageRepository = MessageRepository()
 
-    // lotteries a winner could book this campsite through, cancelled ones left out
+    /** Lotteries a winner could book [campsiteId] through, cancelled ones left out. */
     fun lotteriesFor(campsiteId: String): List<Lottery> =
         lotteryRepository.lotteries.filter {
             campsiteId in it.campsiteIds && it.status != LotteryStatus.CANCELLED
         }
 
-    // enters the lottery through its featured campsite, whichever campsite page the camper is on
+    /**
+     * Enters the lottery through its featured campsite, whichever campsite page the camper is on.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun enterLottery(
         lottery: Lottery,
         onResult: (String?) -> Unit = {}
@@ -355,7 +413,11 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
-    // leave a lotto
+    /**
+     * Leaves a lottery; the first person on the waitlist takes the spot.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun leaveLottery(
         lottery: Lottery,
         onResult: (String?) -> Unit = {}
@@ -367,7 +429,11 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
-    // joins a waitlist if there is room
+    /**
+     * Joins a full lottery's waitlist, if the waitlist has room.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun joinWaitlist(
         lottery: Lottery,
         onResult: (String?) -> Unit = {}
@@ -379,7 +445,11 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
-    // removes an entrant from the waitlist
+    /**
+     * Leaves a lottery's waitlist.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun leaveWaitlist(
         lottery: Lottery,
         onResult: (String?) -> Unit = {}
@@ -393,35 +463,40 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
 
     // Owner
 
+    /** Creates an owner profile for this device if it should have one but doesn't. */
     fun ensureOwner() {
         RoleAccess.ownerFor(deviceId, owner, entrant, admin)?.let { ownerRepository.saveOrUpdateOwner(deviceId, it) }
     }
 
+    /** Campsites this owner listed. */
     val myCampsites: List<Campsite>
         get() = campsiteRepository.campsites.filter { it.ownerId == deviceId }
 
-    // lotteries this owner created or was invited to and accepted
+    /** Lotteries this owner created, or was invited to and accepted. */
     val ownerLotteries: List<Lottery>
         get() = lotteryRepository.lotteries.filter { it.isOwner(deviceId) }
 
-    // lotteries other owners invited this owner to that they haven't answered yet
+    /** Lotteries other owners invited this owner to that they haven't answered yet. */
     val lotteryInvites: List<Lottery>
         get() = lotteryRepository.lotteries.filter { it.isInvited(deviceId) && it.status != LotteryStatus.CANCELLED }
 
+    /** IDs of every campsite [ownerId] listed. */
     private fun campsiteIdsOf(ownerId: String): Set<String> =
         campsiteRepository.campsites.filter { it.ownerId == ownerId }.map { it.campsiteId }.toSet()
 
-    // name of an owner from their profile, falling back to their email
+    /** The name shown on a Trailside clip or comment: the author's entrant name, then owner name, then "Camper". */
     fun trailAuthorName(id: String): String =
         entrantRepository.entrants.firstOrNull { it.id == id }?.name?.takeIf { it.isNotBlank() }
             ?: ownerRepository.owners.firstOrNull { it.id == id }?.name?.takeIf { it.isNotBlank() }
             ?: "Camper"
 
+    /** An owner's name, falling back to their email, then "Campsite owner". */
     fun lotteryOwnerName(id: String): String = ownerRepository.owners.firstOrNull { it.id == id }
         ?.let { it.name.ifBlank { it.email } }
         ?.takeIf { it.isNotBlank() }
         ?: "Campsite owner"
 
+    /** Sends a lottery notification to another owner's owner feed. */
     private fun notifyOwner(recipientId: String, title: String, body: String) {
         notificationRepository.send(
             AppNotification(
@@ -437,7 +512,12 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
-    // the creator pulls out before the draw: the lottery is cancelled and everyone in it is told
+    /**
+     * The creator pulls out before the draw: the lottery is cancelled and every entrant and
+     * owner in it is told.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun cancelLottery(lottery: Lottery, onResult: (String?) -> Unit = {}) {
         lotteryRepository.cancelLottery(lottery.id, deviceId) { error ->
             if (error == null) {
@@ -463,7 +543,11 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    // invites the owner registered with [email] to list their campsites in the lottery
+    /**
+     * Invites the owner registered with [email] to list their campsites in the lottery, and notifies them.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun inviteOwner(lottery: Lottery, email: String, onResult: (String?) -> Unit = {}) {
         val invitee = ownerRepository.owners.firstOrNull { it.email.trim().equals(email.trim(), ignoreCase = true) }
         if (email.isBlank() || invitee == null) {
@@ -482,6 +566,11 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /**
+     * Accepts or declines a lottery invite, and tells the lottery's creator.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun respondToInvite(lottery: Lottery, accept: Boolean, onResult: (String?) -> Unit = {}) {
         lotteryRepository.respondToInvite(lottery.id, deviceId, accept) { error ->
             if (error == null) {
@@ -495,20 +584,29 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    // sets which of this owner's campsites are listed in the lottery
+    /**
+     * Sets which of this owner's campsites are listed in the lottery.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun setMyLotteryCampsites(lottery: Lottery, chosen: Set<String>, onResult: (String?) -> Unit = {}) {
         lotteryRepository.setOwnerCampsites(lottery.id, deviceId, campsiteIdsOf(deviceId), chosen, onResult)
     }
 
-    // the creator removes an owner or cancels their invite, or an owner leaves
+    /**
+     * The creator removes an owner or cancels their invite, or an owner removes themselves.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun removeLotteryOwner(lottery: Lottery, ownerId: String, onResult: (String?) -> Unit = {}) {
         lotteryRepository.removeOwner(lottery.id, deviceId, ownerId, campsiteIdsOf(ownerId), onResult)
     }
 
+    /** True if [campsite] is in a lottery that hasn't been drawn yet. */
     fun hasOngoingLottery(campsite: Campsite): Boolean =
         lotteriesFor(campsite.campsiteId).any { it.status == LotteryStatus.ONGOING }
 
-    // Include every guest's reservation at any campsite owned by this device.
+    /** Every guest's reservation at any of this owner's campsites. */
     val ownerReservations: List<GuestReservation>
         get() {
             val campsiteIds = myCampsites.map { it.campsiteId }.toSet()
@@ -522,6 +620,10 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
      * the photo can't be read or uploaded, [onError] gets a message and nothing is saved: a
      * device-local Uri is useless in Firestore. Photos that predate Firebase Storage are moved
      * there the next time their campsite is saved.
+     *
+     * @param campsite the campsite to save; a blank ID or owner ID is filled in
+     * @param onSaved called once the campsite is being written
+     * @param onError called with a message if the photo couldn't be read or uploaded
      */
     fun saveCampsite(campsite: Campsite, onSaved: () -> Unit = {}, onError: (String) -> Unit = {}) {
         val campsiteId = campsite.campsiteId.ifBlank { UUID.randomUUID().toString() }
@@ -573,8 +675,13 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    // rejects a guest's reservation and tells them why. A lottery win with stay dates left
-    // opens again so they can choose new dates
+    /**
+     * Rejects a guest's reservation and tells them why. A lottery win with stay dates left
+     * opens again so they can choose new dates.
+     *
+     * @param reason shown to the guest, may be blank
+     * @param onResult gets null on success, or an error message
+     */
     fun rejectReservation(item: GuestReservation, reason: String, onResult: (String?) -> Unit = {}) {
         val reservation = item.reservation
         reservationRepository.reject(reservation, deviceId, reason) { error, winReopened ->
@@ -591,8 +698,12 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    // create the lottery (blank id) or save the changes. ownerId is whoever is saving, which
-    // the repository checks against the creator on an edit
+    /**
+     * Creates the lottery (blank ID) or saves changes to it. The owner ID is set to whoever
+     * is saving, which the repository checks against the creator on an edit.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun saveLottery(lottery: Lottery, onResult: (String?) -> Unit = {}) {
         lotteryRepository.saveLottery(
             lottery.copy(ownerId = deviceId),
@@ -601,7 +712,7 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
-    // Send one in-app notification per waitlisted user.
+    /** Sends one in-app notification to each person on the lottery's waitlist. */
     fun notifyWaitlist(lottery: Lottery) {
         lottery.waitlist.filter { it.userId.isNotBlank() }.distinctBy { it.userId }.forEach { entry ->
             notificationRepository.send(
@@ -620,41 +731,50 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /**
+     * Runs the draw now, once entry has closed.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun runDraw(lottery: Lottery, onResult: (String?) -> Unit = {}) {
         lotteryRepository.drawNow(lottery.id, onResult)
     }
 
+    /** Nights at [campsite] that can't be booked. Same as [takenDates]. */
     fun bookedDates(campsite: Campsite): Set<LocalDate> = takenDates(campsite)
 
     // Notifications
 
-    // notifications sent to this device as an entrant, newest first
+    /** Notifications sent to this device as an entrant, newest first. */
     val myNotifications: List<AppNotification>
         get() = notificationRepository.notifications
             .filter { it.recipientId == deviceId && !it.forOwner }
             .sortedByDescending { it.sentAt }
 
-    // Notifications received in the owner role, newest first.
+    /** Notifications received in the owner role, newest first. */
     val ownerReceived: List<AppNotification>
         get() = notificationRepository.notifications
             .filter { it.recipientId == deviceId && it.forOwner }
             .sortedByDescending { it.sentAt }
 
-    // Notifications this owner sent to entrants, including waitlist updates.
+    /** Notifications this owner sent to entrants, including waitlist updates, newest first. */
     val ownerSent: List<AppNotification>
         get() = notificationRepository.notifications
             .filter { it.senderId == deviceId && !it.forOwner }
             .sortedByDescending { it.sentAt }
 
+    /** Unread notifications in the entrant feed. */
     val unreadCount: Int get() = myNotifications.count { !it.read }
+    /** Unread notifications in the owner feed. */
     val ownerUnreadCount: Int get() = ownerReceived.count { !it.read }
 
 
-    // marks these notifications as read, skipping ones that already are
+    /** Marks these notifications as read, skipping ones that already are. */
     fun markRead(notifications: List<AppNotification>) {
         notificationRepository.markRead(notifications.filter { !it.read }.map { it.id })
     }
 
+    /** Exports notifications as CSV with a header row; every field is quoted. */
     fun notificationsCsv(notifications: List<AppNotification>): String = buildString {
         appendLine("title,detail,link,sent,read")
         notifications.forEach { n ->
@@ -665,7 +785,11 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
 
     // Chat
 
-    // One latest message per campsite/entrant conversation, scoped to the current role.
+    /**
+     * The latest message of each conversation this device is in, newest first.
+     *
+     * @param asOwner true for conversations about this owner's campsites, false for this entrant's own
+     */
     fun chats(asOwner: Boolean): List<Message> {
         val sites = campsites.associateBy { it.campsiteId }
         return messageRepository.messages.filter { message ->
@@ -676,11 +800,14 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
             .sortedByDescending { it.sentAt }
     }
 
-    // TODO: messages between this entrant and the campsite's owner, oldest first
+    /** The messages between an entrant and a campsite's owner, oldest first. */
     fun conversation(campsiteId: String, entrantId: String): List<Message> =
         messageRepository.conversation(campsiteId, entrantId)
 
-    // Use the same notification path as owner waitlist updates after the message saves.
+    /**
+     * Sends a chat message and, once it's saved, notifies the other side. Only the entrant
+     * or the campsite's owner can send in a conversation; anything else is ignored.
+     */
     fun sendMessage(campsiteId: String, entrantId: String, text: String) {
         val site = campsite(campsiteId) ?: return
         val senderId = deviceId
@@ -716,10 +843,16 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
 
     // Admin
 
+    /** Every stay with a rating, most recent first, for admin review. */
     val ratedReservations: List<Reservation>
         get() = reservationRepository.reservations.filter { it.rating != 0 }
             .sortedByDescending { it.checkOut }
 
+    /**
+     * Removes a stay's rating and review. Only works in the admin role.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun deleteReview(reservation: Reservation, onResult: (String?) -> Unit) {
         if (!isAdmin) {
             onResult("Switch to the admin role to remove ratings.")
@@ -728,15 +861,23 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         moderationRepository.deleteReview(reservation.bookingId, reservation.rating, onResult)
     }
 
-    // Profiles displayed by the admin user browser.
+    /** Every entrant and owner profile, for the admin user browser. */
     val managedUsers: List<ManagedUser> get() = moderationRepository.users
 
-    // Delete the selected role's profile, preserving independent records.
+    /**
+     * Deletes one entrant or owner profile. Other records, like the user's campsites and messages, are kept.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun deleteUser(user: ManagedUser, onResult: (String?) -> Unit) {
         moderationRepository.deleteUser(user, onResult)
     }
 
-    // Completion callbacks report the server result to the confirmation flow.
+    /**
+     * Deletes a campsite and its photo, and cancels its active reservations.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun deleteCampsite(campsite: Campsite, onResult: (String?) -> Unit) {
         moderationRepository.deleteCampsite(campsite.campsiteId, campsite.name) { error ->
             if (error == null) imageRepository.delete(campsite.imageUrl)
@@ -744,9 +885,15 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /** Campsites that have a photo, for admin review. */
     val campsitesWithImages: List<Campsite> get() = campsites.filter { !it.imageUrl.isNullOrBlank() }
 
-    // Remove only the reviewed image, without overwriting campsite edits.
+    /**
+     * Removes a campsite's photo, without overwriting other campsite edits. Fails if the photo
+     * changed since the admin reviewed it.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun deleteImage(campsite: Campsite, onResult: (String?) -> Unit) {
         moderationRepository.deleteImage(campsite.campsiteId, campsite.imageUrl) { error ->
             if (error == null) imageRepository.delete(campsite.imageUrl)
@@ -754,7 +901,7 @@ class CortexViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    // Both repositories expose live state, so the admin log updates as activity arrives.
+    /** Every message and notification, newest first, for the admin communication log. Updates live. */
     val communicationLogs: List<CommunicationLog>
         get() {
             val messages = messageRepository.messages.map { message ->

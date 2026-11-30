@@ -1,10 +1,3 @@
-/*
- * ReservationNotificationsTest.kt
- *
- * Unit tests for the reservation confirmation (US 01.05.01, US 01.05.02)
- * and cancellation confirmation (US 01.07.02) notifications.
- */
-
 package com.example.cortex_camping
 
 import com.example.cortex_camping.model.NotificationKind
@@ -17,6 +10,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
+/**
+ * Unit tests for the reservation confirmation (US 01.05.01, US 01.05.02) and cancellation
+ * confirmation (US 01.07.02) notifications.
+ */
 class ReservationNotificationsTest {
 
     // 2 nights at Two Jack for a group of 4

@@ -106,6 +106,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.example.cortex_camping.ui.screens.trailside.MyClipsRoute
 
+/** Every navigation route in the app, with builders for the routes that take arguments. */
 object Routes {
     const val WELCOME = "welcome"
     const val LOGIN_ROLE = "login_role"
@@ -154,16 +155,19 @@ object Routes {
     fun campsiteReviews(id: String) = "campsite/$id/reviews"
 }
 
+/** The screen a role starts on. Campers who haven't registered start on Welcome. */
 private fun homeFor(role: Role, registered: Boolean) = when (role) {
     Role.User -> if (registered) Routes.BROWSE else Routes.WELCOME
     Role.Owner -> Routes.OWNER_CAMPSITES
     Role.Admin -> Routes.ADMIN
 }
 
+/** Goes to a role's home screen and clears the back stack. */
 private fun NavHostController.enterRole(role: Role, registered: Boolean) {
     navigate(homeFor(role, registered)) { popUpTo(0) { inclusive = true } }
 }
 
+/** The camper bottom-bar tab a route belongs to, or null if it isn't a tab. */
 private fun tabFor(route: String?): TopLevelTab? = when {
     route == null -> null
     route.startsWith("browse") -> TopLevelTab.Browse
@@ -173,6 +177,7 @@ private fun tabFor(route: String?): TopLevelTab? = when {
     else -> null
 }
 
+/** Switches camper tabs, keeping each tab's state. */
 private fun NavHostController.switchTab(tab: TopLevelTab) {
     val route = when (tab) {
         TopLevelTab.Browse -> Routes.BROWSE
@@ -187,6 +192,7 @@ private fun NavHostController.switchTab(tab: TopLevelTab) {
     }
 }
 
+/** The owner bottom-bar tab a route belongs to, or null if it isn't a tab. */
 private fun ownerTabFor(route: String?): OwnerTab? = when (route) {
     Routes.OWNER_CAMPSITES -> OwnerTab.Campsites
     Routes.TRAILSIDE -> OwnerTab.Trailside
@@ -195,6 +201,7 @@ private fun ownerTabFor(route: String?): OwnerTab? = when (route) {
     else -> null
 }
 
+/** Switches owner tabs, keeping each tab's state. */
 private fun NavHostController.switchOwnerTab(tab: OwnerTab) {
     val route = when (tab) {
         OwnerTab.Campsites -> Routes.OWNER_CAMPSITES
@@ -208,11 +215,13 @@ private fun NavHostController.switchOwnerTab(tab: OwnerTab) {
         restoreState = true
     }
 }
+/** The routes under the admin's Dashboard tab. */
 private val adminRoutes = setOf(
     Routes.ADMIN, Routes.ADMIN_CAMPSITES, Routes.ADMIN_USERS, Routes.ADMIN_IMAGES,
     Routes.ADMIN_REVIEWS, Routes.ADMIN_LOGS, Routes.ADMIN_REPORTS,
 )
 
+/** The admin bottom-bar tab a route belongs to, or null if it isn't an admin screen. */
 private fun adminTabFor(route: String?): AdminTab? = when {
     route == Routes.TRAILSIDE -> AdminTab.Trailside
     route == Routes.ADMIN_REPORTS -> AdminTab.Reports
@@ -220,10 +229,12 @@ private fun adminTabFor(route: String?): AdminTab? = when {
     else -> null
 }
 
+/** Goes back, ignoring repeat taps while the screen is already leaving. */
 private fun NavHostController.back() {
     if (currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) popBackStack()
 }
 
+/** Switches admin tabs; Dashboard pops back to the dashboard itself. */
 private fun NavHostController.switchAdminTab(tab: AdminTab) {
     if (tab == AdminTab.Dashboard) {
         popBackStack(Routes.ADMIN, inclusive = false)
@@ -236,20 +247,28 @@ private fun NavHostController.switchAdminTab(tab: AdminTab) {
     }
 }
 
+/** Opens a URI in another app. Returns false if no app can handle it. */
 private fun Context.openExternal(uri: String): Boolean =
     runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri))) }.isSuccess
 
+/**
+ * The whole app: every screen, the bottom bars for each role, and the shared dialogs and snackbar.
+ * Shows a spinner until the user's data has loaded.
+ *
+ * @param tappedNotification the push notification that opened the app, or null
+ * @param onTappedNotificationShown called once that notification has been opened
+ */
 @Composable
 fun CortexApp(
     vm: CortexViewModel = viewModel(),
-    tappedNotification: AppNotification? = null, // the push notification that opened the app
+    tappedNotification: AppNotification? = null,
     onTappedNotificationShown: () -> Unit = {},
 ) {
     if (!vm.isLoaded) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
-    val startDestination = Routes.WELCOME // app defaults to the Welcome page on app launch
+    val startDestination = Routes.WELCOME
 
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
@@ -592,7 +611,7 @@ fun CortexApp(
                     onEditProfile = { nav.navigate(Routes.EDIT_PROFILE) },
                     onDeleteProfile = {
                         vm.deleteProfile()
-                        nav.navigate(Routes.WELCOME) { popUpTo(0) { inclusive = true } } // user is taken back to the welcome page after choosing to delete profile
+                        nav.navigate(Routes.WELCOME) { popUpTo(0) { inclusive = true } }
                     },
                     onHelp = { showHelp = true },
                 )
@@ -891,7 +910,12 @@ fun CortexApp(
     }
 }
 
-// shown to winners of a lottery that covers several campsites: pick the one you want, the rest are released
+/**
+ * Shown to winners of a lottery that covers several campsites: they pick the one they want and
+ * their spot at the others is released.
+ *
+ * @param openStays how many start dates are still open at a campsite
+ */
 @Composable
 private fun CampsitePickerDialog(
     lottery: Lottery,
@@ -917,6 +941,7 @@ private fun CampsitePickerDialog(
     }
 }
 
+/** Lets the user switch between the roles they have. */
 @Composable
 private fun RolePickerDialog(current: Role, roles: List<Role>, onPick: (Role) -> Unit, onDismiss: () -> Unit) {
     InfoDialog("Switch role", onDismiss) {
@@ -930,6 +955,7 @@ private fun RolePickerDialog(current: Role, roles: List<Role>, onPick: (Role) ->
     }
 }
 
+/** A bar shown while an admin is viewing the app as another role, with a way back to admin. */
 @Composable
 private fun AdminModeBar(role: Role, onBackToAdmin: () -> Unit) {
     val colors = CortexTheme.colors

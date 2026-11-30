@@ -12,7 +12,7 @@ import java.util.UUID
  * under `entrants/{entrantId}/`.
  */
 class CampsiteImageRepository {
-    // The bucket is named explicitly so an older google-services.json without one still works
+    // The bucket is named explicitly so an older google-services.json without one still works.
     private val storage = Firebase.storage(BUCKET).apply {
         // the defaults leave the user waiting for up to 10 minutes when offline
         maxUploadRetryTimeMillis = RETRY_LIMIT_MS
@@ -25,9 +25,13 @@ class CampsiteImageRepository {
      */
     suspend fun upload(campsiteId: String, jpeg: ByteArray): String = uploadTo("campsites/$campsiteId", jpeg)
 
-    /** Uploads a profile picture and returns its download URL. */
+    /** Uploads a profile picture under a new name and returns its download URL. */
     suspend fun uploadProfileImage(entrantId: String, jpeg: ByteArray): String = uploadTo("entrants/$entrantId", jpeg)
 
+    /**
+     * Uploads a JPEG to a new, randomly named file in [folder] and returns its download URL.
+     * If the URL can't be fetched, the uploaded file is deleted again.
+     */
     private suspend fun uploadTo(folder: String, jpeg: ByteArray): String {
         val ref = storage.reference.child("$folder/${UUID.randomUUID()}.jpg")
         val metadata = storageMetadata {
@@ -61,6 +65,7 @@ class CampsiteImageRepository {
 
     companion object {
         private const val TAG = "CampsiteImageRepository"
+        /** The Firebase Storage bucket all images are stored in. */
         const val BUCKET = "gs://cortex-camping-cmput301.firebasestorage.app"
         private const val RETRY_LIMIT_MS = 30_000L
     }

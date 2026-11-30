@@ -49,6 +49,12 @@ import androidx.compose.ui.unit.sp
 import com.example.cortex_camping.ui.theme.CortexPalette
 import com.example.cortex_camping.ui.theme.CortexTheme
 
+/**
+ * A full-width card with the app's subtle outline.
+ *
+ * @param onClick makes the card clickable, or null for a plain card
+ * @param containerColor the card's background
+ */
 @Composable
 fun CortexOutlinedCard(
     modifier: Modifier = Modifier,
@@ -66,11 +72,13 @@ fun CortexOutlinedCard(
     }
 }
 
+/** A 1dp divider in the app's subtle border colour. */
 @Composable
 fun CortexDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(modifier = modifier, thickness = 1.dp, color = CortexTheme.colors.borderSubtle)
 }
 
+/** A section title with a count on the right, e.g. "Results" and "12 campsites". */
 @Composable
 fun ResultsHeading(title: String, count: String, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -79,11 +87,19 @@ fun ResultsHeading(title: String, count: String, modifier: Modifier = Modifier) 
     }
 }
 
+/** A full-width section title. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier = modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, color = CortexTheme.colors.textPrimary)
 }
 
+/**
+ * A row of segmented buttons where exactly one option is selected, with a check mark on it.
+ *
+ * @param options the button labels
+ * @param selectedIndex the selected option
+ * @param onSelect called with the index of the tapped option
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CortexSegmentedToggle(
@@ -122,6 +138,7 @@ fun CortexSegmentedToggle(
     }
 }
 
+/** A rounded, outlined column that groups related rows together. */
 @Composable
 fun GroupedSurface(
     modifier: Modifier = Modifier,
@@ -139,6 +156,7 @@ fun GroupedSurface(
     )
 }
 
+/** A tappable row with a headline, a supporting line and a trailing arrow. */
 @Composable
 fun LinkListItem(
     headline: String,
@@ -165,6 +183,7 @@ fun LinkListItem(
     }
 }
 
+/** A row with a title, a supporting line and a switch. The whole row toggles the switch. */
 @Composable
 fun SwitchRow(
     title: String,
@@ -204,6 +223,11 @@ fun SwitchRow(
     }
 }
 
+/**
+ * A round profile avatar showing [imageUrl], or [initials] while there is no picture or it's loading.
+ *
+ * @param size the avatar's diameter
+ */
 @Composable
 fun ProfileAvatar(initials: String, modifier: Modifier = Modifier, size: Dp = 56.dp, imageUrl: String? = null) {
     Box(
@@ -225,6 +249,7 @@ fun ProfileAvatar(initials: String, modifier: Modifier = Modifier, size: Dp = 56
     }
 }
 
+/** A small rounded label, e.g. a reservation's status. */
 @Composable
 fun StatusPill(text: String, modifier: Modifier = Modifier) {
     Text(
@@ -238,6 +263,7 @@ fun StatusPill(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** Small tappable text in the brand colour. */
 @Composable
 fun InlineLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Text(
@@ -251,6 +277,7 @@ fun InlineLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier)
     )
 }
 
+/** A shaded box with a short title and explanation. */
 @Composable
 fun InfoBox(title: String, body: String, modifier: Modifier = Modifier) {
     Column(
@@ -266,6 +293,7 @@ fun InfoBox(title: String, body: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** A rounded, single-line search field with a location icon and [placeholder] text. */
 @Composable
 fun CortexSearchField(
     query: String,

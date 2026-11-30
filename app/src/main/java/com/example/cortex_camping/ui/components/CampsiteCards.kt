@@ -42,6 +42,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import com.example.cortex_camping.R
 
+/** A campsite in a list: photo, name, location, max guests and rating. */
 @Composable
 fun CampsiteListCard(campsite: Campsite, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = CortexTheme.colors
@@ -69,9 +70,11 @@ fun CampsiteListCard(campsite: Campsite, onClick: () -> Unit, modifier: Modifier
     }
 }
 
+/** The campsite's rating to one decimal place, or "New" if it hasn't been rated. */
 fun formatRating(campsite: Campsite): String =
     if (campsite.ratingCount == 0) "New" else "%.1f".format(campsite.rating)
 
+/** A campsite's photo, cropped to fill, or a placeholder if there isn't one or it can't be loaded. */
 @Composable
 fun CampsitePhoto(imageUrl: String?, modifier: Modifier = Modifier) {
     if (!imageUrl.isNullOrBlank()) {
@@ -104,11 +107,17 @@ fun CampsitePhoto(imageUrl: String?, modifier: Modifier = Modifier) {
     }
 }
 
+/** [campsite]'s photo, or a placeholder if it has none or is null. */
 @Composable
 fun CampsitePhoto(campsite: Campsite?, modifier: Modifier = Modifier) {
     CampsitePhoto(campsite?.imageUrl, modifier)
 }
 
+/**
+ * The top of a booking card: the campsite's photo and name, a subtitle and a meta line.
+ *
+ * @param status shown to the right of the name, or null for none
+ */
 @Composable
 fun CampsiteSummaryHeader(
     campsite: Campsite,
@@ -138,6 +147,7 @@ fun CampsiteSummaryHeader(
     }
 }
 
+/** Five tappable stars showing [rating]; tapping one calls [onRate] with its number. */
 @Composable
 fun StarRatingRow(rating: Int, onRate: (Int) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
@@ -160,6 +170,7 @@ fun StarRatingRow(rating: Int, onRate: (Int) -> Unit, modifier: Modifier = Modif
     }
 }
 
+/** A card showing the campsite's location that opens a map when tapped. */
 @Composable
 fun LocationMapCard(location: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = CortexTheme.colors
@@ -174,6 +185,7 @@ fun LocationMapCard(location: String, onClick: () -> Unit, modifier: Modifier = 
     }
 }
 
+/** A small outlined chip, e.g. for a campsite tag. */
 @Composable
 fun AmenityChip(label: String, modifier: Modifier = Modifier, onClick: () -> Unit = {}) {
     androidx.compose.material3.AssistChip(

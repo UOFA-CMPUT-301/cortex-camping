@@ -48,7 +48,13 @@ import com.example.cortex_camping.ui.components.nightsGuests
 import com.example.cortex_camping.ui.theme.CortexTheme
 import java.time.LocalDate
 
-/** Figma frame "Reservation messages" for campers */
+/**
+ * A camper's conversation with a campsite's owner. Figma frame "Reservation messages" for campers.
+ *
+ * @param reservation the camper's reservation at the campsite, shown in the header if there is one
+ * @param userId the camper, whose messages are shown on the right
+ * @param onSend called with the message text
+ */
 @Composable
 fun ChatScreen(
     campsite: Campsite,
@@ -67,7 +73,15 @@ fun ChatScreen(
     topBar = { CortexBackTopBar("Campsite Owner Chat", onBack) },
 )
 
-/** Figma frame "Reservation messages" in Owner */
+/**
+ * An owner's conversation with a guest about one of their campsites.
+ * Figma frame "Reservation messages" in Owner.
+ *
+ * @param guestName shown in the top bar
+ * @param reservation the guest's reservation at the campsite, shown in the header if there is one
+ * @param userId the owner, whose messages are shown on the right
+ * @param onSend called with the message text
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OwnerChatScreen(
@@ -89,12 +103,20 @@ fun OwnerChatScreen(
     headerExtra = { CortexButton("Back to reservations", onBack, style = CortexButtonStyle.OutlinedBrand) },
 )
 
+/** The heading above a day's messages: "Today", "Yesterday" or the date. */
 private fun dayLabel(date: LocalDate): String = when (date) {
     LocalDate.now() -> "Today · ${formatShortDate(date)}"
     LocalDate.now().minusDays(1) -> "Yesterday · ${formatShortDate(date)}"
     else -> formatDate(date)
 }
 
+/**
+ * The shared chat layout: a campsite summary, the messages grouped by day, and a box to type a
+ * new message. Scrolls to the newest message when one arrives.
+ *
+ * @param otherLabel the name shown on the other person's messages
+ * @param headerExtra shown above the campsite summary, or null for nothing
+ */
 @Composable
 private fun ConversationScreen(
     campsite: Campsite,

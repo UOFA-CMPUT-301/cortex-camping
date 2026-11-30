@@ -15,11 +15,9 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
- * Repository responsible for managing lottery data in Firebase.
- * Handles creating and updating lotteries, entering and leaving lotteries,
- * managing waitlists, and converting lottery to and back for Firebase to use.
+ * Manages lottery data in Firestore: creating and updating lotteries, entering and leaving
+ * them, managing waitlists, and converting lotteries to and from Firestore documents.
  */
-
 class LotteryRepository {
 
     private val db = Firebase.firestore
@@ -37,7 +35,6 @@ class LotteryRepository {
     val lotteries: List<Lottery>
         get() = _lotteries
 
-    // waits for changes to Firestore
     init {
         lotteriesRef.addSnapshotListener { snapshot, error ->
             if (error != null) return@addSnapshotListener
@@ -46,7 +43,6 @@ class LotteryRepository {
                 val lottery = document.data?.let {
                     documentToLottery(document.id, it)
                 }
-                // if space in lottery, add
                 if (lottery != null) {
                     _lotteries.add(lottery)
                 }
@@ -66,7 +62,6 @@ class LotteryRepository {
         editorCampsites: Set<String>,
         onResult: (String?) -> Unit = {}
     ) {
-        // check if an id exists already, if not generate one
         if (lottery.id.isBlank()) {
             createLottery(lottery.copy(id = lotteriesRef.document().id), onResult)
             return
@@ -94,7 +89,6 @@ class LotteryRepository {
      */
     private fun createLottery(lottery: Lottery, onResult: (String?) -> Unit) {
         lotteriesRef.document(lottery.id).set(lotteryToMap(lottery))
-            // check if successful or not
             .addOnSuccessListener {
                 onResult(null)
             }
@@ -308,20 +302,16 @@ class LotteryRepository {
         onResult: (String?) -> Unit = {}
     ) {
         updateLottery(lotteryId, onResult) { lottery ->
-            // check if the lotto is currently ongoing
             check(lottery.status == LotteryStatus.ONGOING) {
                 "This lottery is already over."
             }
-            // check if lotto can accept new entries
             check(lottery.isRegistrationOpen()) {
                 "This lottery is currently not accepting entries."
             }
-            // check if user is in either lotto or waitlist
             check(lottery.entryFor(entry.userId) == null &&
                     !lottery.isWaitlisted(entry.userId)) {
                 "You have already in this lottery."
             }
-            // check if lotto is full
             check(!lottery.isFull) {
                 "This lottery is full. Join the waitlist instead."
             }
@@ -350,7 +340,6 @@ class LotteryRepository {
             check(remainingEntries.size < lottery.entries.size) {
                 "You are yet to be entered into this lottery."
             }
-            // first person waiting gets into the lottery
             val firstWaiting = lottery.waitlist.firstOrNull()
 
             lottery.copy(
@@ -376,7 +365,6 @@ class LotteryRepository {
      * @param entry the person and their campsite
      * @param onResult called when done
      */
-    // entrant added to the waitlist
     fun joinWaitlist(
         lotteryId: String,
         entry: LotteryEntry,
@@ -534,6 +522,9 @@ class LotteryRepository {
     /**
      * Moves the draw time to now. The drawLottery Cloud Function then draws the lottery and
      * notifies everyone within a few seconds.
+     *
+     * @param lotteryId the lottery to draw
+     * @param onResult called when done, with an error message or null
      */
     fun drawNow(lotteryId: String, onResult: (String?) -> Unit = {}) {
         if (lotteryId.isBlank()) {
@@ -558,7 +549,13 @@ class LotteryRepository {
             .addOnFailureListener { onResult(it.message ?: "Something went wrong.") }
     }
 
-    // a winner gives their win up, which also releases every campsite in the lottery
+    /**
+     * A winner gives their win up, which also releases every campsite in the lottery.
+     *
+     * @param lotteryId the lottery that was won
+     * @param userId the winner declining
+     * @param onResult called when done, with an error message or null
+     */
     fun declineWin(
         lotteryId: String,
         userId: String,
@@ -585,6 +582,7 @@ class LotteryRepository {
             .addOnFailureListener { onResult(it.message ?: "Something went wrong.") }
     }
 
+    /** Reads a lottery inside a transaction, failing the transaction if it's missing or unreadable. */
     private fun Transaction.readLottery(document: DocumentReference): Lottery {
         val snapshot = get(document)
         val data = snapshot.data
@@ -593,6 +591,14 @@ class LotteryRepository {
             ?: throw IllegalStateException("Could not read lottery.")
     }
 
+    /**
+     * Reads a lottery, applies [update] to it and saves the result in one transaction. [update]
+     * can throw (e.g. with `check`) to abort, and its message is passed to [onResult].
+     *
+     * @param lotteryId the lottery to change
+     * @param onResult called when done, with an error message or null
+     * @param update builds the new lottery from the current one
+     */
     private fun updateLottery(
         lotteryId: String,
         onResult: (String?) -> Unit,

@@ -8,15 +8,28 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.firestore
 
+/** Loads, posts and deletes comments on Trailside clips. Callbacks get null on success, or an error message. */
 interface TrailCommentRepository {
+    /** The comments on a clip, oldest first. Empty until [watch] has been called for it. */
     fun comments(clipId: String): List<TrailComment>
+
+    /** Starts listening to a clip's comments. Does nothing if already listening. */
     fun watch(clipId: String)
+
+    /** Stops listening to a clip's comments and forgets them. */
     fun stopWatching(clipId: String)
+
+    /** Posts a comment and adds one to the clip's comment count. */
     fun add(clipId: String, authorId: String, text: String, onResult: (String?) -> Unit = {})
+
+    /** Deletes a comment and takes one off the clip's comment count. */
     fun delete(clipId: String, commentId: String, onResult: (String?) -> Unit = {})
+
+    /** Stops every listener. */
     fun close()
 }
 
+/** [TrailCommentRepository] backed by the "trailComments" Firestore collection. */
 class FirestoreTrailCommentRepository : TrailCommentRepository {
     private val db = Firebase.firestore
     private val commentsRef = db.collection(COLLECTION)
@@ -88,6 +101,7 @@ class FirestoreTrailCommentRepository : TrailCommentRepository {
     }
 
     companion object {
+        /** The Firestore collection comments are stored in. */
         const val COLLECTION = "trailComments"
     }
 }

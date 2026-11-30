@@ -8,12 +8,15 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.firestore
 
+/** Files and resolves reports against Trailside clips and comments. Callbacks get null on success, or an error message. */
 interface TrailReportRepository {
     /** Open reports. Only filled in after [watch], which only admins call. */
     val openReports: List<TrailReport>
 
+    /** Files a report. Fails if this person has already reported the same thing. */
     fun submit(report: TrailReport, onResult: (String?) -> Unit)
 
+    /** Starts listening to open reports. */
     fun watch()
 
     /** Closes every open report on exactly this clip or comment (a blank [commentId] means the clip itself). */
@@ -22,9 +25,11 @@ interface TrailReportRepository {
     /** Closes every open report on a clip and on all of its comments, for when the clip is removed. */
     fun resolveClip(clipId: String, status: ReportStatus, onResult: (String?) -> Unit)
 
+    /** Stops listening. */
     fun close()
 }
 
+/** [TrailReportRepository] backed by the "trailReports" Firestore collection. */
 class FirestoreTrailReportRepository : TrailReportRepository {
     private val db = Firebase.firestore
     private val reportsRef = db.collection(COLLECTION)
@@ -63,6 +68,7 @@ class FirestoreTrailReportRepository : TrailReportRepository {
     override fun resolveClip(clipId: String, status: ReportStatus, onResult: (String?) -> Unit) =
         resolveWhere(clipId, status, onResult) { true }
 
+    /** Sets [status] on every open report on [clipId] that [match] accepts. */
     private fun resolveWhere(
         clipId: String,
         status: ReportStatus,
@@ -87,6 +93,7 @@ class FirestoreTrailReportRepository : TrailReportRepository {
     }
 
     companion object {
+        /** The Firestore collection reports are stored in. */
         const val COLLECTION = "trailReports"
     }
 }

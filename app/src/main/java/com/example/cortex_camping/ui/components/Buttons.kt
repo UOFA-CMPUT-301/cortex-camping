@@ -26,21 +26,44 @@ import androidx.compose.ui.unit.dp
 import com.example.cortex_camping.ui.theme.CortexPalette
 import com.example.cortex_camping.ui.theme.CortexTheme
 
+/** The look of a [CortexButton]. */
 enum class CortexButtonStyle {
+    /** Brand-coloured background, for the main action. */
     Filled,
+    /** Red outline and text, for destructive actions. */
     Danger,
+    /** Subtle outline with red text, for less prominent destructive actions. */
     DangerSubtle,
+    /** Subtle outline with plain text. */
     Outlined,
+    /** Subtle outline with brand-coloured text. */
     OutlinedBrand,
+    /** Brand-coloured text with no outline. */
     Text,
+    /** Red text with no outline. */
     TextDanger,
 }
 
+/**
+ * The visible size of a [CortexButton].
+ *
+ * @property height the button's height
+ * @property horizontalPadding space either side of the label
+ */
 enum class CortexButtonSize(val height: Dp, val horizontalPadding: Dp) {
     XSmall(32.dp, 12.dp),
     Small(40.dp, 16.dp),
 }
 
+/**
+ * The app's standard button.
+ *
+ * @param text the label
+ * @param style how the button looks
+ * @param size how big the visible button is
+ * @param leadingIcon an icon before the label, or null for none
+ * @param touchTarget the height of the tappable area, which can be taller than the button
+ */
 @Composable
 fun CortexButton(
     text: String,

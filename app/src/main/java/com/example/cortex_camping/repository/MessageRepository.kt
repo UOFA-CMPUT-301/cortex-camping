@@ -42,6 +42,8 @@ class MessageRepository {
     /**
      * Returns cached messages for the exact [campsiteId]/[entrantId] conversation.
      * This filters the local cache and does not issue a scoped Firestore query.
+     *
+     * @return the conversation's messages, oldest first
      */
     fun conversation(campsiteId: String, entrantId: String): List<Message> {
         return _messages.filter {
@@ -54,7 +56,13 @@ class MessageRepository {
      *
      * Blank participant/campsite IDs and whitespace-only text are ignored. Text is trimmed
      * before storage. The snapshot listener supplies the displayed message; this method
-     * invokes onSent only after a successful write so callers can notify the recipient.
+     * invokes [onSent] only after a successful write so callers can notify the recipient.
+     *
+     * @param campsiteId the campsite the conversation is about
+     * @param entrantId the camper in the conversation
+     * @param senderId the user sending the message
+     * @param text the message text
+     * @param onSent called once the server has the message
      */
     fun sendMessage(campsiteId: String, entrantId: String, senderId: String, text: String, onSent: () -> Unit = {}) {
         if (campsiteId.isBlank() || entrantId.isBlank() || senderId.isBlank()) return

@@ -58,6 +58,7 @@ import com.example.cortex_camping.ui.theme.CortexTheme
 import java.time.LocalDate
 
 
+/** The layout shared by the owner's forms: a title, scrolling fields, and Cancel and save buttons at the bottom. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun FormScaffold(
@@ -83,7 +84,14 @@ private fun FormScaffold(
     }
 }
 
-/** Figma frames "Edit Campsite" and "Add New Campsite" */
+/**
+ * The form for adding a campsite or editing one. Figma frames "Edit Campsite" and "Add New Campsite".
+ *
+ * @param existing the campsite being edited, or null to add a new one
+ * @param onSave called with the campsite as filled in; a newly picked photo is a local Uri in
+ * [Campsite.imageUrl]
+ * @param saving disables the save button while a save is in progress
+ */
 @Composable
 fun CampsiteFormScreen(
     existing: Campsite?,
@@ -174,7 +182,16 @@ fun CampsiteFormScreen(
     }
 }
 
-/** Figma frames "Edit Lottery" and "Create New Lottery" */
+/**
+ * The form for creating a lottery or editing one. When the lottery has more than one of the
+ * owner's campsites, the owner picks which one is featured. Figma frames "Edit Lottery" and
+ * "Create New Lottery".
+ *
+ * @param existing the lottery being edited, or null to create a new one
+ * @param campsites the owner's campsites, which they can add to the lottery
+ * @param onSave called with the lottery as filled in
+ * @param saving disables the save button while a save is in progress
+ */
 @Composable
 fun LotteryFormScreen(
     existing: Lottery?,
@@ -221,6 +238,7 @@ fun LotteryFormScreen(
     )
     val error = if (selected.isNotEmpty() && featuredId == null) "Choose a featured campsite." else lottery.settingsError
 
+    /** Applies the owner's campsite choice, asking for a new featured campsite first if it was taken out. */
     fun applyCampsites(chosen: Set<String>) {
         pickCampsites = false
         if (!isNew && featuredId != null && featuredId !in chosen) {
@@ -316,6 +334,7 @@ fun LotteryFormScreen(
     }
 }
 
+/** Makes this clickable without the ripple, for read-only fields that open a picker. */
 @Composable
 private fun Modifier.clickableNoRipple(onClick: () -> Unit) = this.clickable(
     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },

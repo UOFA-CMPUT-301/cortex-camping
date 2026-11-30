@@ -1,10 +1,3 @@
-/*
- * AdminReportsViewModel.kt
- *
- * The admin's queue of reported Trailside clips and comments: review each one, then
- * dismiss the reports or remove what was reported.
- */
-
 package com.example.cortex_camping.viewmodel
 
 import androidx.lifecycle.ViewModel
@@ -24,15 +17,28 @@ import com.example.cortex_camping.repository.trailside.TrailMediaRepository
 import com.example.cortex_camping.repository.trailside.TrailReportRepository
 import com.example.cortex_camping.repository.trailside.UploadedMedia
 
-/** Every open report on one clip or comment, grouped so the admin reviews it once. */
+/**
+ * Every open report on one clip or comment, grouped so the admin reviews it once.
+ *
+ * @property reports the reports, never empty
+ */
 data class ReportGroup(val reports: List<TrailReport>) {
+    /** The first report, used for the details every report in the group shares. */
     val first: TrailReport get() = reports.first()
+    /** The reported clip, or the clip the reported comment is on. */
     val clipId: String get() = first.clipId
+    /** The reported comment, blank if the clip itself was reported. */
     val commentId: String get() = first.commentId
+    /** True if a comment was reported rather than a clip. */
     val isComment: Boolean get() = first.target == ReportTarget.COMMENT
+    /** A unique key for the group, for lists. */
     val key: String get() = clipId + "|" + commentId
 }
 
+/**
+ * The admin's queue of reported Trailside clips and comments: review each one, then
+ * dismiss the reports or remove what was reported.
+ */
 class AdminReportsViewModel(
     private val reportRepository: TrailReportRepository,
     private val clipRepository: TrailClipRepository,
@@ -44,7 +50,7 @@ class AdminReportsViewModel(
         reportRepository.watch()
     }
 
-    // groups with the most recent report first
+    /** Open reports grouped by what they're about, the group with the most recent report first. */
     val groups: List<ReportGroup>
         get() = reportRepository.openReports
             .groupBy { it.clipId to it.commentId }
@@ -52,11 +58,20 @@ class AdminReportsViewModel(
             .map { ReportGroup(it) }
             .sortedByDescending { group -> group.reports.maxOf { it.createdAt } }
 
-    // the content stays up, and these reports are closed
+    /**
+     * Leaves the content up and closes the group's reports.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun dismiss(group: ReportGroup, onResult: (String?) -> Unit) =
         reportRepository.resolve(group.clipId, group.commentId, ReportStatus.DISMISSED, onResult)
 
-    // takes down the reported clip or comment, then closes its reports
+    /**
+     * Takes down the reported clip or comment, then closes its reports. Removing a clip also
+     * deletes its video, thumbnail, comments and likes.
+     *
+     * @param onResult gets null on success, or an error message
+     */
     fun remove(group: ReportGroup, onResult: (String?) -> Unit) {
         if (group.isComment) {
             commentRepository.delete(group.clipId, group.commentId) { error ->
@@ -87,6 +102,7 @@ class AdminReportsViewModel(
     }
 
     companion object {
+        /** Creates the view model with its Firestore repositories. */
         fun factory(): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 AdminReportsViewModel(

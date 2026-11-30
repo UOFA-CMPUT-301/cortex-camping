@@ -56,6 +56,14 @@ import com.example.cortex_camping.util.VideoInfo
 import com.example.cortex_camping.viewmodel.PostStage
 import com.example.cortex_camping.viewmodel.TrailPostViewModel
 
+/**
+ * Connects the Post a clip screen to [TrailPostViewModel].
+ *
+ * @param userId the user posting
+ * @param campsites the campsites the clip can be tagged with
+ * @param onPosted called once the clip is posted
+ * @param onMessage shows a short message, like "Clip posted"
+ */
 @Composable
 fun TrailPostRoute(
     userId: String,
@@ -87,6 +95,16 @@ fun TrailPostRoute(
     )
 }
 
+/**
+ * The Post a clip screen: pick a video, write a caption, choose a campsite and tags, and post.
+ *
+ * @param hasVideo true once a video has been picked
+ * @param videoInfo details of the picked video, or null while it's being read
+ * @param videoError why the picked video can't be posted, or null
+ * @param stage where posting is up to
+ * @param canPost enables the post button
+ * @param onPost called with the caption, the campsite ID or null, and the tags as typed
+ */
 @Composable
 fun TrailPostScreen(
     campsites: List<Campsite>,
@@ -174,6 +192,7 @@ fun TrailPostScreen(
     }
 }
 
+/** A progress bar and label for the current posting [stage]. Shows nothing when idle. */
 @Composable
 private fun PostProgress(stage: PostStage) {
     val (label, progress) = when (stage) {
@@ -192,6 +211,13 @@ private fun PostProgress(stage: PostStage) {
     }
 }
 
+/**
+ * The tappable video preview: the picked video's thumbnail, a spinner while it's read, or a prompt
+ * to choose one.
+ *
+ * @param info details of the picked video, or null
+ * @param error why the video can't be posted, or null
+ */
 @Composable
 private fun VideoPickerCard(
     hasVideo: Boolean,
@@ -242,6 +268,7 @@ private fun VideoPickerCard(
     }
 }
 
+/** Makes this clickable without the ripple. */
 @Composable
 private fun Modifier.clickableNoRipple(onClick: () -> Unit) =
     clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)

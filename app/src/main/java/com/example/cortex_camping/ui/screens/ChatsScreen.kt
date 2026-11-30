@@ -21,6 +21,14 @@ import com.example.cortex_camping.ui.components.formatShortDate
 import com.example.cortex_camping.ui.components.formatTime
 import com.example.cortex_camping.ui.theme.CortexTheme
 
+/**
+ * A list of conversations, each showing its latest message.
+ *
+ * @param chats the latest message of each conversation
+ * @param participantName the name of the other person in a conversation
+ * @param campsiteName looks up a campsite's name by ID
+ * @param onChat opens a conversation
+ */
 @Composable
 fun ChatsScreen(
     chats: List<Message>,

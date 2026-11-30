@@ -22,6 +22,7 @@ import java.time.format.DateTimeFormatter
 
 private val stayFormat = DateTimeFormatter.ofPattern("MMM d, yyyy")
 
+/** A campsite's average rating and every camper's review of it. */
 @Composable
 fun CampsiteReviewsScreen(
     campsite: Campsite,

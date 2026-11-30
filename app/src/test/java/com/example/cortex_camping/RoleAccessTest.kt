@@ -1,10 +1,3 @@
-/*
- * RoleAccessTest.kt
- *
- * Unit tests for RoleAccess (US 03.11.01: an admin can be a campsite owner and/or entrant
- * with their admin profile)
- */
-
 package com.example.cortex_camping
 
 import com.example.cortex_camping.model.Admin
@@ -18,6 +11,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * Unit tests for RoleAccess (US 03.11.01: an admin can be a campsite owner and/or entrant
+ * with their admin profile).
+ */
 class RoleAccessTest {
 
     private val deviceId = "device-1"

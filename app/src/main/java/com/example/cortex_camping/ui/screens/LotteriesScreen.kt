@@ -30,7 +30,14 @@ import com.example.cortex_camping.ui.components.ResultsHeading
 import com.example.cortex_camping.ui.theme.CortexTheme
 import com.example.cortex_camping.viewmodel.Role
 
-/** Figma frame "My Lotteries" */
+/**
+ * The camper's My Lotteries tab: every lottery they've entered, or just the ongoing ones.
+ * Figma frame "My Lotteries".
+ *
+ * @param userId the camper
+ * @param campsite looks up a campsite by ID, or null if it no longer exists
+ * @param contentPadding padding from the surrounding scaffold, e.g. for the bottom bar
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LotteriesScreen(

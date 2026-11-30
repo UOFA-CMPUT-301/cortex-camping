@@ -2,36 +2,53 @@ package com.example.cortex_camping.model
 
 import java.time.LocalDate
 
+/**
+ * The dates a campsite can be booked.
+ *
+ * @property availableFrom the first date the campsite can be booked
+ * @property availableUntil the last date the campsite can be booked
+ * @property unavailableDates individual dates inside the window that are blocked off
+ * @throws IllegalArgumentException if [availableUntil] is before [availableFrom]
+ */
 data class AvailabilitySchedule(
-    val availableFrom: LocalDate = LocalDate.now(), // the first date that the campsite can be booked
-    val availableUntil: LocalDate = LocalDate.now().plusYears(1), // the last date that the campsite can be booked
+    val availableFrom: LocalDate = LocalDate.now(),
+    val availableUntil: LocalDate = LocalDate.now().plusYears(1),
     val unavailableDates: Set<LocalDate> = emptySet()
 ) {
     init {
-        require(!availableUntil.isBefore(availableFrom)) { // checks whether end date comes before start date
+        require(!availableUntil.isBefore(availableFrom)) {
             "The end date must be on or after the start date."
         }
     }
 
+    /**
+     * Checks whether a single date can be booked.
+     *
+     * @param date the date to check
+     * @return true if [date] is inside the window and not blocked off
+     */
     fun isAvailable(date: LocalDate): Boolean {
-        // this function returns TRUE or FALSE, used in CampsiteOwner
         return !date.isBefore(availableFrom) &&
                 !date.isAfter(availableUntil) &&
                 date !in unavailableDates
     }
 
+    /**
+     * Checks whether every night of a reservation can be booked. The check-out date
+     * itself is not a night of the stay, so it is not checked.
+     *
+     * @param reservation the reservation to check
+     * @return true if every night from check-in up to check-out is available
+     */
     fun isReservationAvailable(
-        // takes in a reservation object, which has bookingID, campsiteID, userID, checkIn, checkOut
         reservation: Reservation
     ): Boolean {
-        // runs a while loop from checkIn to checkOut date and
-        // returns false if at least one of the dates within that timeframe is not available, otherwise true
         var date = reservation.checkIn
         while (date.isBefore(reservation.checkOut)) {
             if(!isAvailable(date)) {
                 return false
             }
-            date = date.plusDays(1) // this increments the date for the while loop to run
+            date = date.plusDays(1)
         }
         return true
     }

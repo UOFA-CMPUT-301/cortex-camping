@@ -1,12 +1,3 @@
-/*
- * CampsiteRating.kt
- *
- * Rules for rating a campsite after a stay  who can rate,
- * and how the campsite's average changes. Rating the same stay again replaces
- * the old rating instead of counting twice.
- *
- */
-
 package com.example.cortex_camping.model
 
 import java.time.LocalDate
@@ -19,17 +10,24 @@ import java.time.LocalDate
  */
 data class RatingSummary(val average: Double, val count: Int)
 
+/**
+ * Rules for rating a campsite after a stay: who can rate, and how the campsite's
+ * average changes. Rating the same stay again replaces the old rating instead of
+ * counting twice.
+ */
 object CampsiteRating {
+    /** The longest written review allowed, in characters. */
      const val MAX_REVIEW_LENGTH = 500
     /**
      * Checks if this stay can be rated.
      *
      * @param reservation the stay being rated
      * @param stars how many stars the user picked
+     * @param review the written review, may be blank
      * @param today today's date
+     * @param userId the user trying to rate the stay
      * @return why it can't be rated, or null if it can
      */
-
     fun problem(reservation: Reservation, stars: Int, review: String, today: LocalDate, userId: String): String? {
         if (reservation.userId != userId) return "You can only review stays you booked."
         if (stars !in 1..5) return "Pick between 1 and 5 stars."

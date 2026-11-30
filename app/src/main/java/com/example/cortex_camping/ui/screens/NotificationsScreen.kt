@@ -31,7 +31,10 @@ import com.example.cortex_camping.ui.components.formatDate
 import com.example.cortex_camping.ui.theme.CortexPalette
 import com.example.cortex_camping.ui.theme.CortexTheme
 
-/** Figma frame "Notifications" for campers */
+/**
+ * The camper's notifications. Opening the screen marks them all as read.
+ * Figma frame "Notifications" for campers.
+ */
 @Composable
 fun NotificationsScreen(
     notifications: List<AppNotification>,
@@ -58,6 +61,14 @@ fun NotificationsScreen(
     )
 }
 
+/**
+ * The shared notification feed layout: a summary row, then today's notifications and earlier ones.
+ *
+ * @param summary the text in the summary row, e.g. "2 unread · 10 updates"
+ * @param showDot shows an unread dot before the summary
+ * @param controls buttons at the end of the summary row
+ * @param header shown above the summary row, or null for nothing
+ */
 @Composable
 fun NotificationFeedScreen(
     notifications: List<AppNotification>,
@@ -107,6 +118,7 @@ fun NotificationFeedScreen(
     }
 }
 
+/** A group of notification rows separated by dividers. */
 @Composable
 private fun Group(items: List<AppNotification>, background: androidx.compose.ui.graphics.Color, onClick: (AppNotification) -> Unit) {
     GroupedSurface(background = background) {

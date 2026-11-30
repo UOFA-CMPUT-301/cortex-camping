@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.sp
 
 private val Roboto = FontFamily.Default
 
+/** A Roboto text style with the given size, line height and letter spacing, in sp. */
 private fun style(size: Int, line: Int, tracking: Double, weight: FontWeight = FontWeight.Normal) =
     TextStyle(
         fontFamily = Roboto,
@@ -19,6 +20,7 @@ private fun style(size: Int, line: Int, tracking: Double, weight: FontWeight = F
         letterSpacing = tracking.sp,
     )
 
+/** The app's Material text styles, from the Figma design. */
 val CortexTypography = Typography(
     headlineMedium = style(28, 36, 0.0),
     headlineSmall = style(24, 32, 0.0),
@@ -31,6 +33,7 @@ val CortexTypography = Typography(
     labelMedium = style(12, 16, 0.5, FontWeight.Medium),
 )
 
+/** Medium-weight versions of some text styles, read through [CortexTheme.emphasized]. */
 @Immutable
 data class CortexEmphasizedType(
     val headlineMedium: TextStyle = style(28, 36, 0.0, FontWeight.Medium),
@@ -38,4 +41,5 @@ data class CortexEmphasizedType(
     val bodySmall: TextStyle = style(12, 16, 0.4, FontWeight.Medium),
 )
 
+/** Provides [CortexEmphasizedType] to [CortexTheme.emphasized]. */
 val LocalCortexEmphasizedType = staticCompositionLocalOf { CortexEmphasizedType() }

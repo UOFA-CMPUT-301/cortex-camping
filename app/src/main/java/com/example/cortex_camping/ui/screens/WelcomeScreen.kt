@@ -42,6 +42,9 @@ import com.example.cortex_camping.ui.components.GuidelinesPolicy
 /**
  * Welcome screen presented to non-authenticated users.
  * Shows Log-in if this device already has an account, otherwise Register, never both.
+ *
+ * @param hasAccount true if this device already has an account
+ * @param accountDescription shown above the Log-in button
  */
 @Composable
 fun WelcomeScreen(
@@ -55,7 +58,6 @@ fun WelcomeScreen(
     Box(
         modifier = modifier.fillMaxSize(),
     ) {
-        // 1. Background Image
         AsyncImage(
             model = R.drawable.bg_welcome,
             contentDescription = "Camping Background",
@@ -63,14 +65,13 @@ fun WelcomeScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // 2. Dark Scrim Overlay (ensures text readability)
+        // darkens the photo so the text is readable
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.45f))
         )
 
-        // 3. Foreground Content (Scaffold with transparent background)
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
@@ -85,7 +86,6 @@ fun WelcomeScreen(
             ) {
                 Spacer(modifier = Modifier.height(32.dp))
 
-                // Branding / Hero Section
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
@@ -125,7 +125,6 @@ fun WelcomeScreen(
                     )
                 }
 
-                // Action Button: Register or Log-in
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -150,7 +149,6 @@ fun WelcomeScreen(
                 }
             }
         }
-        // Top Right Policies Button
         Box(
             modifier = Modifier
                 .fillMaxSize()

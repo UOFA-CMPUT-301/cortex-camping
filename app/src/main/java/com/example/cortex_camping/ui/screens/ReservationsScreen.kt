@@ -36,7 +36,17 @@ import com.example.cortex_camping.ui.theme.CortexTheme
 import com.example.cortex_camping.viewmodel.Role
 import com.example.cortex_camping.ui.components.ReviewDialog
 
-/** Figma frames "My reservations" and "My Reservations - Past" */
+/**
+ * The camper's My Reservations tab. Upcoming shows lottery wins waiting for dates and active
+ * reservations; Past shows finished, cancelled and rejected stays, which can be rated.
+ * Figma frames "My reservations" and "My Reservations - Past".
+ *
+ * @param offers lottery wins the camper hasn't booked or declined yet
+ * @param offerCampsite the campsite a win was entered through, or null if it no longer exists
+ * @param campsite looks up a campsite by ID, or null if it no longer exists
+ * @param onRate called with the stay, the stars and the review text
+ * @param contentPadding padding from the surrounding scaffold, e.g. for the bottom bar
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReservationsScreen(

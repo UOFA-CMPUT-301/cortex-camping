@@ -1,10 +1,3 @@
-/*
- * TrailClipDialogs.kt
- *
- * Dialogs for managing your own clip from the My clips page: the Edit / Delete menu
- * (#123, #124) and the edit caption and tags dialog (#124).
- */
-
 package com.example.cortex_camping.ui.screens.trailside
 
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +22,7 @@ import com.example.cortex_camping.ui.components.CortexContentDialog
 import com.example.cortex_camping.ui.components.CortexTextField
 import com.example.cortex_camping.ui.theme.CortexTheme
 
-// Menu for one of the user's clips: edit it or delete it.
+/** The menu for one of the user's clips on the My clips page: edit it or delete it. */
 @Composable
 fun ManageClipDialog(onEdit: () -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
     CortexContentDialog(
@@ -50,7 +43,11 @@ fun ManageClipDialog(onEdit: () -> Unit, onDelete: () -> Unit, onDismiss: () -> 
     }
 }
 
-//Lets the author change their clip's caption and tags.
+/**
+ * Lets the author change their clip's caption and tags.
+ *
+ * @param onSave saves the caption and the tags as typed, then calls onDone(true) if it worked
+ */
 @Composable
 fun EditClipDialog(
     clip: TrailClip,

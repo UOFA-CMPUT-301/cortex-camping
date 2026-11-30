@@ -20,9 +20,10 @@ object ImageUtils {
     private const val MAX_DIMENSION = 1600
     private const val JPEG_QUALITY = 85
 
-    // Photos saved before Firebase Storage was set up are data URIs inside the campsite document
+    /** Photos saved before Firebase Storage was set up are data URIs inside the campsite document. */
     private const val DATA_URI_PREFIX = "data:image/jpeg;base64,"
 
+    /** True if [image] is a file on this device that hasn't been uploaded yet. */
     fun isLocalUri(image: String?): Boolean =
         image != null && (image.startsWith("content://") || image.startsWith("file://"))
 
@@ -36,7 +37,7 @@ object ImageUtils {
         return runCatching { Base64.getDecoder().decode(image.removePrefix(DATA_URI_PREFIX)) }.getOrNull()
     }
 
-    // Coil applies the photo's EXIF rotation and downsamples while decoding
+    /** Decodes the photo at no more than [MAX_DIMENSION] pixels. Coil applies its EXIF rotation and downsamples while decoding. */
     private suspend fun load(context: Context, uriString: String): Bitmap {
         val request = ImageRequest.Builder(context)
             .data(uriString)
@@ -50,8 +51,9 @@ object ImageUtils {
         return (result.drawable as BitmapDrawable).bitmap
     }
 
+    /** Encodes [bitmap] as a JPEG, drawing it over white since JPEG has no alpha. */
     private suspend fun compress(bitmap: Bitmap): ByteArray = withContext(Dispatchers.Default) {
-        // JPEG has no alpha, and transparent pixels would otherwise turn black
+        // transparent pixels would otherwise turn black
         val opaque = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
         Canvas(opaque).apply {
             drawColor(Color.WHITE)

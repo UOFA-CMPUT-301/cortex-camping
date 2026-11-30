@@ -38,6 +38,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.cortex_camping.ui.theme.CortexTheme
 
+/**
+ * A dialog asking the user to confirm an action.
+ *
+ * @param destructive shows the confirm button in red
+ */
 @Composable
 fun CortexConfirmDialog(
     title: String,
@@ -64,12 +69,19 @@ fun CortexConfirmDialog(
     )
 }
 
+/**
+ * A dialog with scrolling content. When more content is below, a "More below" button fades in
+ * that scrolls to the end.
+ *
+ * @param actions the buttons along the bottom
+ * @param footer pinned between the scrolling content and the actions, so it is always on screen
+ * @param content the scrolling content
+ */
 @Composable
 fun CortexContentDialog(
     title: String,
     onDismiss: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
-    // pinned between the scrolling content and the actions, so it is always on screen
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {

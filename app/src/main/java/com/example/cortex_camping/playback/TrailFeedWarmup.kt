@@ -16,6 +16,12 @@ object TrailFeedWarmup {
     /** The first clip plus the next couple the viewer is likely to swipe to. */
     const val CLIPS_AT_LAUNCH = 3
 
+    /**
+     * Fetches the feed and the user's interactions once, then preloads the clips the feed will open on.
+     *
+     * @param context any context
+     * @param userId the user, whose interests decide the order of the feed
+     */
     fun start(context: Context, userId: String) {
         val app = context.applicationContext
         FirestoreTrailClipRepository.fetchFeedOnce { clips ->
@@ -27,7 +33,15 @@ object TrailFeedWarmup {
         }
     }
 
-    /** Ranked the same way [com.example.cortex_camping.viewmodel.TrailsideViewModel] orders its feed. */
+    /**
+     * The clips the feed will open on, ranked the same way
+     * [com.example.cortex_camping.viewmodel.TrailsideViewModel] orders its feed.
+     *
+     * @param clips every clip in the feed
+     * @param profile the user's interests
+     * @param recommender orders the clips
+     * @param count how many clips to return
+     */
     fun firstClips(
         clips: List<TrailClip>,
         profile: InterestProfile,

@@ -1,10 +1,3 @@
-/*
- * LotteryTest.kt
- *
- * Unit tests for the owner's lottery settings: validation, registration period,
- * waitlist capacity and applying edits to a running lottery
- */
-
 package com.example.cortex_camping
 
 import com.example.cortex_camping.model.Lottery
@@ -20,6 +13,10 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+/**
+ * Unit tests for the owner's lottery settings: validation, registration period, waitlist
+ * capacity and applying edits to a running lottery.
+ */
 class LotteryTest {
 
     private fun may(day: Int) = LocalDateTime.of(2027, 5, day, 12, 0)

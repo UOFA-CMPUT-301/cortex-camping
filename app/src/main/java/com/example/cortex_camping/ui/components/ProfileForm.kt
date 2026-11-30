@@ -38,6 +38,13 @@ import androidx.compose.ui.unit.dp
 import com.example.cortex_camping.ui.theme.CortexPalette
 import com.example.cortex_camping.ui.theme.CortexTheme
 
+/**
+ * The app's outlined text field.
+ *
+ * @param imeAction the keyboard's action button; null picks Next for single-line fields and a
+ * plain Enter (new line) for multi-line ones
+ * @param placeholder shown while empty; when set, the label stays small above the field
+ */
 @Composable
 fun CortexTextField(
     value: String,
@@ -45,7 +52,6 @@ fun CortexTextField(
     label: String,
     modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Text,
-    // null picks Next for single-line fields and a plain Enter (new line) for multi-line ones
     imeAction: ImeAction? = null,
     isError: Boolean = false,
     singleLine: Boolean = true,
@@ -82,11 +88,23 @@ fun CortexTextField(
     )
 }
 
+/** What's typed in the profile form. */
 data class ProfileFormState(val fullName: String, val email: String, val phone: String) {
+    /** True if the email is blank or looks like an email address. */
     val emailValid get() = email.isBlank() || android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()
+    /** True if the form can be saved: a name and a valid email. Phone is optional. */
     val isComplete get() = fullName.isNotBlank() && email.isNotBlank() && emailValid
 }
 
+/**
+ * The profile form: picture, name, email and phone.
+ *
+ * @param initials shown in the avatar when there's no picture
+ * @param imageUrl the current picture, or null for none
+ * @param onPickImage opens the photo picker
+ * @param onRemoveImage removes the picture
+ * @param footer shown under the fields, e.g. the save button
+ */
 @Composable
 fun ProfileFormCard(
     state: ProfileFormState,

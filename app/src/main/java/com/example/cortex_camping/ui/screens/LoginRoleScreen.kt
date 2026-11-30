@@ -39,7 +39,13 @@ import androidx.compose.ui.layout.ContentScale
 import com.example.cortex_camping.R
 import coil.compose.AsyncImage
 
-// Regular users are able to select whether to interact with the app as a campsite owner or camper/entrant
+/**
+ * Lets the user choose whether to use the app as a camper, a campsite owner or (if they are one)
+ * an admin.
+ *
+ * @param onSelectRole called with the chosen role
+ * @param roles the roles to offer
+ */
 @Composable
 fun LoginRoleScreen(
     onSelectRole: (Role) -> Unit,
@@ -50,7 +56,6 @@ fun LoginRoleScreen(
     Box(
         modifier = modifier.fillMaxSize(),
     ) {
-        // 1. Background Image
         AsyncImage(
             model = R.drawable.bg_role_selection,
             contentDescription = "Role Selection Background",
@@ -58,14 +63,13 @@ fun LoginRoleScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        // 2. Dark Scrim Overlay
+        // darkens the photo so the text is readable
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.4f))
         )
 
-        // 3. Scaffold
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
@@ -99,12 +103,10 @@ fun LoginRoleScreen(
 
                 Spacer(modifier = Modifier.weight(0.7f))
 
-                // Role Cards Stacked Vertically
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    // camper button
                     if (Role.User in roles) {
                         RoleSelectionRectangleCard(
                             title = "Camper",
@@ -114,7 +116,6 @@ fun LoginRoleScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    // owner button
                     if (Role.Owner in roles) {
                         RoleSelectionRectangleCard(
                             title = "Campsite Owner",
@@ -124,7 +125,6 @@ fun LoginRoleScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    // admin button
                     if (Role.Admin in roles) {
                         RoleSelectionRectangleCard(
                             title = "Admin",
@@ -142,6 +142,7 @@ fun LoginRoleScreen(
     }
 }
 
+/** A tappable card for one role, with an icon, title and short description. */
 @Composable
 private fun RoleSelectionRectangleCard(
     title: String,

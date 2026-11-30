@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.unit.dp
 
+/** Material's colour scheme mapped onto the [CortexPalette]. */
 private val CortexColorScheme = lightColorScheme(
     primary = CortexPalette.BrandPrimary,
     onPrimary = CortexPalette.BrandOnPrimary,
@@ -33,6 +34,7 @@ private val CortexColorScheme = lightColorScheme(
     scrim = CortexPalette.Scrim,
 )
 
+/** The app's corner radii. */
 val CortexShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
     small = RoundedCornerShape(8.dp),
@@ -41,6 +43,7 @@ val CortexShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
+/** Applies the app's colours, typography and shapes to [content]. */
 @Composable
 fun CortexTheme(content: @Composable () -> Unit) {
     CompositionLocalProvider(
@@ -56,9 +59,12 @@ fun CortexTheme(content: @Composable () -> Unit) {
     }
 }
 
+/** Access to the app's theme values that Material's theme doesn't have. */
 object CortexTheme {
+    /** The app's extra named colours. */
     val colors: CortexExtendedColors
         @Composable @ReadOnlyComposable get() = LocalCortexColors.current
+    /** Medium-weight versions of some text styles. */
     val emphasized: CortexEmphasizedType
         @Composable @ReadOnlyComposable get() = LocalCortexEmphasizedType.current
 }
