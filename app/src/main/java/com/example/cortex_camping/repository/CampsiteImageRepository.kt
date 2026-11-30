@@ -59,9 +59,9 @@ class CampsiteImageRepository {
     private fun isStorageUrl(url: String) =
         url.startsWith("https://firebasestorage.googleapis.com") || url.startsWith("gs://")
 
-    private companion object {
-        const val TAG = "CampsiteImageRepository"
+    companion object {
+        private const val TAG = "CampsiteImageRepository"
         const val BUCKET = "gs://cortex-camping-cmput301.firebasestorage.app"
-        const val RETRY_LIMIT_MS = 30_000L
+        private const val RETRY_LIMIT_MS = 30_000L
     }
 }

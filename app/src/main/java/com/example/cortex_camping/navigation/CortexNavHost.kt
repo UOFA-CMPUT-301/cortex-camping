@@ -42,22 +42,30 @@ import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.example.cortex_camping.BuildConfig
 import com.example.cortex_camping.model.Campsite
+import com.example.cortex_camping.model.trailside.TrailShareLink
+import com.example.cortex_camping.ui.screens.trailside.TrailPostRoute
+import com.example.cortex_camping.ui.screens.trailside.TrailsideRoute
 import com.example.cortex_camping.model.Lottery
 import com.example.cortex_camping.model.AppNotification
 import com.example.cortex_camping.model.NotificationTarget
+import com.example.cortex_camping.ui.components.CampsiteRulesDialog
 import com.example.cortex_camping.ui.components.CortexBottomBar
 import com.example.cortex_camping.ui.components.CortexButton
 import com.example.cortex_camping.ui.components.CortexButtonSize
 import com.example.cortex_camping.ui.components.CortexButtonStyle
 import com.example.cortex_camping.ui.components.InfoDialog
 import com.example.cortex_camping.ui.components.LocalRoleSwitcher
+import com.example.cortex_camping.ui.components.LocalChatsAction
+import com.example.cortex_camping.ui.screens.ChatsScreen
 import com.example.cortex_camping.ui.components.OwnerBottomBar
 import com.example.cortex_camping.ui.components.OwnerTab
 import com.example.cortex_camping.ui.components.TopLevelTab
+import com.example.cortex_camping.ui.components.HelpDocsDialog
 import com.example.cortex_camping.ui.screens.WelcomeScreen
 import com.example.cortex_camping.ui.screens.LoginRoleScreen
 import com.example.cortex_camping.ui.screens.BrowseScreen
 import com.example.cortex_camping.ui.screens.CampsiteDetailsScreen
+import com.example.cortex_camping.ui.screens.CampsiteReviewsScreen
 import com.example.cortex_camping.ui.screens.ChatScreen
 import com.example.cortex_camping.ui.screens.ChooseDatesDialog
 import com.example.cortex_camping.ui.screens.EditProfileScreen
@@ -78,12 +86,21 @@ import com.example.cortex_camping.ui.screens.owner.LotteryFormScreen
 import com.example.cortex_camping.ui.screens.owner.OwnerCampsiteDetailsScreen
 import com.example.cortex_camping.ui.screens.owner.OwnerCampsitesScreen
 import com.example.cortex_camping.ui.screens.owner.OwnerLotteriesScreen
+import com.example.cortex_camping.ui.screens.owner.SharedLotteryActions
 import com.example.cortex_camping.ui.screens.owner.OwnerNotificationsScreen
 import com.example.cortex_camping.ui.screens.owner.OwnerReservationsScreen
 import com.example.cortex_camping.ui.theme.CortexTheme
 import com.example.cortex_camping.viewmodel.CortexViewModel
 import com.example.cortex_camping.viewmodel.Role
 import kotlinx.coroutines.launch
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.example.cortex_camping.ui.screens.trailside.MyClipsRoute
 
 object Routes {
     const val WELCOME = "welcome"
@@ -96,7 +113,14 @@ object Routes {
     const val PROFILE = "profile"
     const val EDIT_PROFILE = "profile/edit"
     const val NOTIFICATIONS = "notifications"
+    const val CHATS = "chats"
+    const val OWNER_CHATS = "owner/chats"
     const val CHAT = "chat/{campsiteId}"
+    const val CAMPSITE_REVIEWS = "campsite/{id}/reviews"
+    const val TRAILSIDE = "trailside?${TrailShareLink.CLIP_ARG}={${TrailShareLink.CLIP_ARG}}"
+    const val TRAILSIDE_POST = "trailside/post"
+
+    const val TRAILSIDE_MINE = "trailside/mine"
 
     const val OWNER_CAMPSITES = "owner/campsites"
     const val OWNER_CAMPSITE_FORM = "owner/campsite?id={id}"
@@ -117,10 +141,12 @@ object Routes {
     fun reservations(chooseLotteryId: String? = null) = "reservations" + (chooseLotteryId?.let { "?choose=$it" } ?: "")
     fun campsite(id: String, lotteryTab: Boolean = false) = "campsite/$id?tab=${if (lotteryTab) 1 else 0}"
     fun chat(campsiteId: String) = "chat/$campsiteId"
+    fun trailside(clipId: String? = null) = "trailside" + (clipId?.let { "?${TrailShareLink.CLIP_ARG}=$it" } ?: "")
     fun ownerCampsiteForm(id: String? = null) = "owner/campsite" + (id?.let { "?id=$it" } ?: "")
     fun ownerCampsiteDetails(id: String) = "owner/campsite/details/$id"
     fun ownerLotteryForm(id: String? = null) = "owner/lottery" + (id?.let { "?id=$it" } ?: "")
     fun ownerChat(campsiteId: String, entrantId: String) = "owner/chat/$campsiteId/$entrantId"
+    fun campsiteReviews(id: String) = "campsite/$id/reviews"
 }
 
 private fun homeFor(role: Role, registered: Boolean) = when (role) {
@@ -136,6 +162,7 @@ private fun NavHostController.enterRole(role: Role, registered: Boolean) {
 private fun tabFor(route: String?): TopLevelTab? = when {
     route == null -> null
     route.startsWith("browse") -> TopLevelTab.Browse
+    route == Routes.TRAILSIDE -> TopLevelTab.Trailside
     route.startsWith("reservations") -> TopLevelTab.Reservations
     route.startsWith("lotteries") -> TopLevelTab.Lotteries
     else -> null
@@ -144,6 +171,7 @@ private fun tabFor(route: String?): TopLevelTab? = when {
 private fun NavHostController.switchTab(tab: TopLevelTab) {
     val route = when (tab) {
         TopLevelTab.Browse -> Routes.BROWSE
+        TopLevelTab.Trailside -> Routes.trailside()
         TopLevelTab.Reservations -> Routes.reservations()
         TopLevelTab.Lotteries -> Routes.LOTTERIES
     }
@@ -219,28 +247,46 @@ fun CortexApp(
     fun openMap(site: Campsite) {
         if (!context.openExternal("geo:0,0?q=" + Uri.encode(site.location.ifBlank { site.name }))) toast("No map app found")
     }
+    // the campsite whose rules popup is open, if any
+    var rulesSite by remember { mutableStateOf<Campsite?>(null) }
     fun openRules(site: Campsite) {
-        if (site.rulesUrl.isBlank()) toast("The owner hasn't added rules yet")
-        else if (!context.openExternal(site.rulesUrl)) toast("Couldn't open ${site.rulesUrl}")
+        if (site.rules.isBlank()) toast("The owner hasn't added rules yet")
+        else rulesSite = site
     }
     LaunchedEffect(vm.adminError) {
         vm.adminError?.let { snackbar.showSnackbar(it) }
     }
-    fun shareCsv(list: List<AppNotification>) {
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/csv"
-            putExtra(Intent.EXTRA_SUBJECT, "Cortex Camping notifications")
-            putExtra(Intent.EXTRA_TEXT, vm.notificationsCsv(list))
+    // the CSV waiting to be written once the user picks where to save it
+    var pendingCsv by rememberSaveable { mutableStateOf("") }
+    val saveCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(("\uFEFF" + pendingCsv).toByteArray()) }
+                toast("Notifications saved")
+            } catch (e: Exception) {
+                toast("Couldn't save the CSV file")
+            }
         }
-        context.startActivity(Intent.createChooser(send, "Export notifications"))
     }
+    // asks where to save the notifications, then writes them there as a CSV file
+    fun downloadCsv(list: List<AppNotification>) {
+        pendingCsv = vm.notificationsCsv(list)
+        saveCsv.launch("cortex-notifications.csv")
+    }
+
     // goes where a notification's link points, from a feed or from a push
     fun openNotification(n: AppNotification, asOwner: Boolean = n.forOwner) {
-        vm.markRead(listOf(n))
+        // Opening a sent item must preserve the recipient's unread state,
+        // including when owner and entrant profiles share the same device.
+        if (n.recipientId == vm.deviceId && n.forOwner == asOwner) {
+            vm.markRead(listOf(n))
+        }
         if (asOwner) {
             when (n.target) {
-                NotificationTarget.CHAT ->
-                    if (n.senderId.isNotBlank()) nav.navigate(Routes.ownerChat(n.campsiteId, n.senderId))
+                NotificationTarget.CHAT -> {
+                    val entrantId = if (n.forOwner) n.senderId else n.recipientId
+                    if (entrantId.isNotBlank()) nav.navigate(Routes.ownerChat(n.campsiteId, entrantId))
+                }
                 NotificationTarget.OWNER_RESERVATIONS -> nav.switchOwnerTab(OwnerTab.Reservations)
                 NotificationTarget.OWNER_LOTTERIES -> nav.switchOwnerTab(OwnerTab.Lotteries)
                 else -> nav.switchOwnerTab(OwnerTab.Campsites)
@@ -278,31 +324,49 @@ fun CortexApp(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             val userBar = showUserBar && vm.role != Role.Admin
-            Column {
-                if (vm.hasAdminProfile && vm.role != Role.Admin && (userBar || showOwnerBar)) {
-                    AdminModeBar(role = vm.role, onBackToAdmin = { enterAs(Role.Admin) })
-                }
-                when {
-                    userBar -> CortexBottomBar(selected = tabFor(route), onSelect = { nav.switchTab(it) })
-                    showOwnerBar -> OwnerBottomBar(selected = ownerTabFor(route), onSelect = { nav.switchOwnerTab(it) })
+            val shouldShowBar = (userBar || showOwnerBar) && route !in setOf(Routes.WELCOME, Routes.LOGIN_ROLE, Routes.REGISTER)
+
+            AnimatedVisibility(
+                visible = shouldShowBar,
+                enter = fadeIn() + slideInVertically { it },
+                exit = fadeOut() + slideOutVertically { it }
+            ) {
+                Column {
+                    if (vm.hasAdminProfile && vm.role != Role.Admin) {
+                        AdminModeBar(role = vm.role, onBackToAdmin = { enterAs(Role.Admin) })
+                    }
+                    when {
+                        userBar -> CortexBottomBar(selected = tabFor(route), onSelect = { nav.switchTab(it) })
+                        showOwnerBar -> OwnerBottomBar(selected = ownerTabFor(route), onSelect = { nav.switchOwnerTab(it) })
+                    }
                 }
             }
         },
     ) { inner ->
-      CompositionLocalProvider(LocalRoleSwitcher provides if (BuildConfig.DEBUG || vm.hasAdminProfile) ({ showRolePicker = true }) else null) {
+      CompositionLocalProvider(
+          LocalRoleSwitcher provides if (BuildConfig.DEBUG || vm.hasAdminProfile) ({ showRolePicker = true }) else null,
+          LocalChatsAction provides {
+              nav.navigate(if (vm.role == Role.Owner) Routes.OWNER_CHATS else Routes.CHATS)
+          },
+      ) {
         NavHost(
             navController = nav,
             startDestination = startDestination,
             modifier = Modifier.padding(bottom = inner.calculateBottomPadding()),
         ) {
             composable(Routes.WELCOME) {
+                val accounts = mutableListOf<String>()
+                if (vm.owner != null) accounts.add("Campsite Owner")
+                if (vm.entrant != null) accounts.add("Camper")
+                val accountText = if (accounts.isNotEmpty()) {
+                    "Accounts on device: ${accounts.joinToString(", ")}"
+                } else {"None"}
                 WelcomeScreen(
                     hasAccount = vm.canLogIn,
+                    accountDescription = accountText,
                     onRegisterClick = { nav.navigate(Routes.REGISTER) },
                     onLoginClick = {
-                        nav.navigate(Routes.LOGIN_ROLE) {
-                            popUpTo(Routes.WELCOME) { inclusive = true }
-                        }
+                        nav.navigate(Routes.LOGIN_ROLE)
                     }
                 )
             }
@@ -358,9 +422,11 @@ fun CortexApp(
                     onProfileClick = { nav.navigate(Routes.PROFILE) },
                     onNotificationsClick = { nav.navigate(Routes.NOTIFICATIONS) },
                     onMessageOwner = { nav.navigate(Routes.chat(it.campsiteId)) },
-                    onCancel = { vm.cancelReservation(it) { error -> toast(error ?: "Reservation cancelled") } },                    onChooseDates = { chooseFor = it.id },
+                    onCancel = { vm.cancelReservation(it) { error -> toast(error ?: "Reservation cancelled") } },
+                    onChooseDates = { chooseFor = it.id },
                     onDecline = { vm.declineOffer(it) { error -> toast(error ?: "Offer declined") } },
-                    onRate = { r, stars -> vm.rate(r, stars) { error -> toast(error ?: "Thanks for rating your stay") } },                )
+                    onRate = { r, stars, review -> vm.rate(r, stars, review) { error -> toast(error ?: "Thanks for reviewing your stay") } },
+                )
                 chooseFor?.let { id ->
                     val lottery = vm.bookingOffers.firstOrNull { it.id == id }
                     // a multi-campsite win asks which campsite first; a single-campsite lottery skips that step
@@ -401,6 +467,40 @@ fun CortexApp(
                 )
             }
             composable(
+                Routes.TRAILSIDE,
+                arguments = listOf(navArgument(TrailShareLink.CLIP_ARG) { type = NavType.StringType; nullable = true; defaultValue = null }),
+                deepLinks = listOf(navDeepLink { uriPattern = TrailShareLink.URI_PATTERN }),
+            ) { entry ->
+                TrailsideRoute(
+                    userId = vm.deviceId,
+                    focusClipId = entry.arguments?.getString(TrailShareLink.CLIP_ARG),
+                    campsiteName = { vm.campsite(it)?.name },
+                    authorName = vm::trailAuthorName,
+                    onOpenCampsite = { nav.navigate(Routes.campsite(it)) },
+                    onPost = { nav.navigate(Routes.TRAILSIDE_POST) },
+                    onMyClips = { nav.navigate(Routes.TRAILSIDE_MINE) },
+                    onMessage = ::toast,
+                )
+            }
+            composable(Routes.TRAILSIDE_POST) {
+                TrailPostRoute(
+                    userId = vm.deviceId,
+                    campsites = vm.campsites,
+                    onPosted = { nav.popBackStack() },
+                    onBack = { nav.popBackStack() },
+                    onMessage = ::toast,
+                )
+            }
+            composable(Routes.TRAILSIDE_MINE) {
+                MyClipsRoute(
+                    userId = vm.deviceId,
+                    authorName = vm.trailAuthorName(vm.deviceId),
+                    onPost = { nav.navigate(Routes.TRAILSIDE_POST) },
+                    onBack = { nav.popBackStack() },
+                    onMessage = ::toast,
+                )
+            }
+            composable(
                 Routes.CAMPSITE,
                 arguments = listOf(
                     navArgument("id") { type = NavType.StringType },
@@ -418,24 +518,34 @@ fun CortexApp(
                     campsite = site,
                     hostName = vm.ownerName(site.ownerId),
                     lotteries = vm.lotteriesFor(id),
+                    campsiteName = { vm.campsite(it)?.name },
                     userId = vm.deviceId,
                     actions = LotteryActions(
-                        enter = { vm.enterLottery(it, id); toast("Entered ${it.name}") },
+                        enter = { l -> vm.enterLottery(l) { error -> toast(error ?: "Entered ${l.name}") } },
                         leave = { vm.leaveLottery(it) },
-                        joinWaitlist = { vm.joinWaitlist(it, id); toast("Joined the waitlist") },
+                        joinWaitlist = { vm.joinWaitlist(it) { error -> toast(error ?: "Joined the waitlist") } },
                         leaveWaitlist = { vm.leaveWaitlist(it); toast("Left the waitlist") },
                     ),
                     onBack = { nav.popBackStack() },
                     onOpenMap = { openMap(site) },
                     onOpenRules = { openRules(site) },
                     onMessageHost = { nav.navigate(Routes.chat(id)) },
-                    onReviews = { /* TODO: show the campsite's reviews */ },
+                    onReviews = { nav.navigate(Routes.campsiteReviews(id)) },
                     onLotteryDetails = { /* TODO: show the lottery's full details */ },
                     initialTab = entry.arguments?.getInt("tab") ?: 0,
                 )
             }
+            composable(
+                Routes.CAMPSITE_REVIEWS,
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+            ) { entry ->
+                val id = entry.arguments?.getString("id").orEmpty()
+                val site = vm.campsite(id) ?: return@composable
+                CampsiteReviewsScreen(site, vm.reviewsFor(id), onBack = { nav.popBackStack() })
+            }
             composable(Routes.PROFILE) {
                 val entrant = vm.entrant ?: return@composable
+                var showHelp by remember {mutableStateOf(false)}
                 ProfileScreen(
                     entrant = entrant,
                     onPrefsChange = vm::updatePrefs,
@@ -445,8 +555,12 @@ fun CortexApp(
                         vm.deleteProfile()
                         nav.navigate(Routes.WELCOME) { popUpTo(0) { inclusive = true } } // user is taken back to the welcome page after choosing to delete profile
                     },
-                    onHelp = { /* TODO: open the help docs */ },
+                    onHelp = { showHelp = true },
                 )
+
+                if (showHelp) {
+                    HelpDocsDialog(onDismiss = { showHelp = false })
+                }
             }
             composable(Routes.EDIT_PROFILE) {
                 val entrant = vm.entrant ?: return@composable
@@ -471,13 +585,33 @@ fun CortexApp(
                     onCancel = { nav.popBackStack() },
                 )
             }
+            composable(Routes.CHATS) {
+                ChatsScreen(
+                    chats = vm.chats(asOwner = false),
+                    participantName = { message ->
+                        vm.campsite(message.campsiteId)?.let { vm.lotteryOwnerName(it.ownerId) } ?: "Owner"
+                    },
+                    campsiteName = { vm.campsite(it)?.name.orEmpty() },
+                    onChat = { nav.navigate(Routes.chat(it.campsiteId)) },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable(Routes.OWNER_CHATS) {
+                ChatsScreen(
+                    chats = vm.chats(asOwner = true),
+                    participantName = { vm.entrantName(it.entrantId) },
+                    campsiteName = { vm.campsite(it)?.name.orEmpty() },
+                    onChat = { nav.navigate(Routes.ownerChat(it.campsiteId, it.entrantId)) },
+                    onBack = { nav.popBackStack() },
+                )
+            }
             composable(Routes.NOTIFICATIONS) {
                 val notifications = vm.myNotifications
                 NotificationsScreen(
                     notifications = notifications,
                     onBack = { nav.popBackStack() },
                     onMarkAllRead = { vm.markRead(notifications) },
-                    onDownloadCsv = { shareCsv(notifications) },
+                    onDownloadCsv = { downloadCsv(notifications) },
                     onNotificationClick = { openNotification(it) },
                 )
             }
@@ -556,7 +690,9 @@ fun CortexApp(
                     unread = vm.ownerUnreadCount,
                     onNotifications = { nav.navigate(Routes.OWNER_NOTIFICATIONS) },
                     onMessage = { nav.navigate(Routes.ownerChat(it.reservation.campsiteId, it.reservation.userId)) },
-                    onSetStatus = { item, status -> vm.setReservationStatus(item, status); toast("${item.guestName} notified") },
+                    onReject = { item, reason ->
+                        vm.rejectReservation(item, reason) { error -> toast(error ?: "Reservation rejected. ${item.guestName} was notified.") }
+                    },
                 )
             }
             composable(Routes.OWNER_LOTTERIES) {
@@ -565,21 +701,36 @@ fun CortexApp(
                     onRoleSwitch = { enterAs(it) },
                     onProfileClick = { nav.navigate(Routes.PROFILE) },
                     lotteries = vm.ownerLotteries,
+                    invites = vm.lotteryInvites,
+                    userId = vm.deviceId,
+                    myCampsites = vm.myCampsites,
                     campsite = vm::campsite,
                     entrantName = vm::entrantName,
+                    ownerName = vm::lotteryOwnerName,
                     unread = vm.ownerUnreadCount,
                     onNotifications = { nav.navigate(Routes.OWNER_NOTIFICATIONS) },
                     onCreate = { nav.navigate(Routes.ownerLotteryForm()) },
                     onUpdate = { nav.navigate(Routes.ownerLotteryForm(it.id)) },
                     onNotifyWaitlist = { vm.notifyWaitlist(it); toast("Notified ${it.waitlist.size} waitlisted users") },
                     onRunDraw = { vm.runDraw(it) { error -> toast(error ?: "Drawing now. Results will show in a few seconds.") } },
+                    onCancel = { l -> vm.cancelLottery(l) { error -> toast(error ?: "${l.name} was cancelled") } },
+                    shared = SharedLotteryActions(
+                        invite = { l, email -> vm.inviteOwner(l, email) { error -> toast(error ?: "Invite sent") } },
+                        respond = { l, accept ->
+                            vm.respondToInvite(l, accept) { error -> toast(error ?: if (accept) "Invite accepted. Add your campsites next." else "Invite declined") }
+                        },
+                        setMyCampsites = { l, ids -> vm.setMyLotteryCampsites(l, ids) { error -> toast(error ?: "Campsites updated") } },
+                        removeOwner = { l, ownerId ->
+                            vm.removeLotteryOwner(l, ownerId) { error -> toast(error ?: if (ownerId == vm.deviceId) "You left the lottery" else "Owner removed") }
+                        },
+                    ),
                 )
             }
             composable(Routes.OWNER_LOTTERY_FORM, arguments = listOf(navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null })) { e ->
                 val id = e.arguments?.getString("id")
                 var saving by remember { mutableStateOf(false) }
                 LotteryFormScreen(
-                    existing = id?.let { lid -> vm.ownerLotteries.firstOrNull { it.id == lid } },
+                    existing = id?.let { lid -> vm.ownerLotteries.firstOrNull { it.id == lid && it.isCreator(vm.deviceId) } },
                     campsites = vm.myCampsites,
                     saving = saving,
                     onSave = { lottery ->
@@ -611,7 +762,7 @@ fun CortexApp(
                     received = received, sent = vm.ownerSent,
                     onBack = { nav.popBackStack() },
                     onMarkAllRead = { vm.markRead(received) },
-                    onDownloadCsv = { shareCsv(vm.ownerSent) },
+                    onDownloadCsv = { downloadCsv(vm.ownerSent) },
                     // the sent tab lists entrants' notifications, which still open owner screens
                     onClick = { openNotification(it, asOwner = true) },
                 )
@@ -676,6 +827,9 @@ fun CortexApp(
         }
       }
     }
+    rulesSite?.let { site ->
+        CampsiteRulesDialog(site.name, site.rules, onDismiss = { rulesSite = null })
+    }
     if (showRolePicker) {
         RolePickerDialog(
             current = vm.role,
@@ -687,6 +841,11 @@ fun CortexApp(
             onDismiss = { showRolePicker = false },
         )
     }
+}
+
+@Composable
+fun HelpDocsDialog(onDismiss: () -> Unit) {
+    TODO("Not yet implemented")
 }
 
 // shown to winners of a lottery that covers several campsites: pick the one you want, the rest are released

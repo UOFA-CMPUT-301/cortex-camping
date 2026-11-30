@@ -2,6 +2,7 @@ package com.example.cortex_camping.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -26,13 +27,75 @@ fun GuidelinesPolicy(
     onDismiss: () -> Unit,
 ) {
     val colors = CortexTheme.colors
+    PolicyDialog(title = "Cortex Camping – App Policies & Guidelines", onDismiss = onDismiss) {
+        PolicyParagraph(GUIDELINES_INTRO)
+        PolicyParagraph(GUIDELINES_AGREEMENT_NOTE)
+
+        GUIDELINE_SECTIONS.forEach { section ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                PolicySectionTitle(section.title)
+                section.rules.forEach { rule ->
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = colors.textPrimary)) {
+                                append("${rule.number} ${rule.label}: ")
+                            }
+                            append(rule.body)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Same popup as the app policy, showing a campsite owner's free-text rules. */
+@Composable
+fun CampsiteRulesDialog(
+    campsiteName: String,
+    rules: String,
+    onDismiss: () -> Unit,
+) {
+    PolicyDialog(title = "${campsiteName.ifBlank { "Campsite" }} – Rules & Policies", onDismiss = onDismiss) {
+        PolicyParagraph("Please read the owner's rules before booking. By confirming dates you agree to follow them.")
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PolicySectionTitle("Site rules")
+            if (rules.isBlank()) {
+                Text(
+                    text = "The owner hasn't added any site rules yet. The app policies and guidelines still apply.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CortexTheme.colors.textSecondary,
+                )
+            }
+            // keep the owner's paragraphs; blank lines just separate them
+            if (rules.isNotBlank()) rules.trim().split(Regex("\\n\\s*\\n")).forEach { paragraph ->
+                Text(
+                    text = paragraph.trim(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CortexTheme.colors.textSecondary,
+                )
+            }
+        }
+    }
+}
+
+/** Shared scrollable policy popup: a title, scrolling body and a Close button. */
+@Composable
+private fun PolicyDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = CortexTheme.colors
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surfaceDefault,
         title = {
             Text(
-                text = "Cortex Camping – App Policies & Guidelines",
+                text = title,
                 style = MaterialTheme.typography.titleLarge,
                 color = colors.textPrimary,
             )
@@ -43,47 +106,33 @@ fun GuidelinesPolicy(
                     .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    text = GUIDELINES_INTRO,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textSecondary,
-                )
-                Text(
-                    text = GUIDELINES_AGREEMENT_NOTE,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textSecondary,
-                )
-
-                GUIDELINE_SECTIONS.forEach { section ->
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = section.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colors.textPrimary,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                        section.rules.forEach { rule ->
-                            Text(
-                                text = buildAnnotatedString {
-                                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = colors.textPrimary)) {
-                                        append("${rule.number} ${rule.label}: ")
-                                    }
-                                    append(rule.body)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary,
-                            )
-                        }
-                    }
-                }
-            }
+                content = content,
+            )
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text("Close", color = CortexPalette.BrandPrimary)
             }
         },
+    )
+}
+
+@Composable
+private fun PolicyParagraph(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = CortexTheme.colors.textSecondary,
+    )
+}
+
+@Composable
+private fun PolicySectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = CortexTheme.colors.textPrimary,
+        modifier = Modifier.padding(top = 8.dp),
     )
 }
 

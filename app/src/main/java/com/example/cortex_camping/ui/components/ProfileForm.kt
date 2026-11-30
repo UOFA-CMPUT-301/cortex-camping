@@ -45,7 +45,8 @@ fun CortexTextField(
     label: String,
     modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Text,
-    imeAction: ImeAction = ImeAction.Next,
+    // null picks Next for single-line fields and a plain Enter (new line) for multi-line ones
+    imeAction: ImeAction? = null,
     isError: Boolean = false,
     singleLine: Boolean = true,
     placeholder: String? = null,
@@ -64,7 +65,10 @@ fun CortexTextField(
         lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.Default,
         isError = isError,
         textStyle = MaterialTheme.typography.bodyLarge,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = keyboardType,
+            imeAction = imeAction ?: if (singleLine) ImeAction.Next else ImeAction.Default,
+        ),
         shape = MaterialTheme.shapes.extraSmall,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = CortexPalette.BrandPrimary,

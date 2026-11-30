@@ -1,0 +1,47 @@
+package com.example.cortex_camping.model.trailside
+
+import java.time.LocalDateTime
+
+data class TrailClip(
+    val id: String = "",
+    val authorId: String = "",
+    val campsiteId: String = "",
+    val videoUrl: String = "",
+    val thumbnailUrl: String? = null,
+    val caption: String = "",
+    val tags: List<String> = emptyList(),
+    val postedAt: LocalDateTime = LocalDateTime.now(),
+    val likeCount: Int = 0,
+    val commentCount: Int = 0,
+    val shareCount: Int = 0,
+    val aspectRatio: Float = 0f,
+) {
+    val hasCampsite: Boolean
+        get() = campsiteId.isNotBlank()
+    // Only person who posted it can delete it
+    fun isAuthor(userId: String): Boolean = userId.isNotBlank() && authorId == userId
+
+    companion object {
+        const val MAX_CAPTION_LENGTH = 300
+        const val MAX_DURATION_SECONDS = 60
+        const val MAX_SIZE_BYTES = 100L * 1024 * 1024
+        const val MAX_TAGS = 5
+
+        fun videoProblem(durationMs: Long, sizeBytes: Long): String? = when {
+            durationMs <= 0 -> "That video couldn't be read."
+            durationMs > MAX_DURATION_SECONDS * 1000L -> "Clips can be up to $MAX_DURATION_SECONDS seconds long."
+            sizeBytes > MAX_SIZE_BYTES -> "Clips can be up to ${MAX_SIZE_BYTES / (1024 * 1024)} MB."
+            else -> null
+        }
+
+        fun captionProblem(caption: String): String? =
+            if (caption.trim().length > MAX_CAPTION_LENGTH) "Captions can be up to $MAX_CAPTION_LENGTH characters." else null
+
+        fun parseTags(input: String): List<String> =
+            input.split(',', '#', ' ')
+                .map { it.trim().lowercase() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .take(MAX_TAGS)
+    }
+}

@@ -3,10 +3,14 @@ package com.example.cortex_camping.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,20 +18,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.cortex_camping.model.Campsite
 import com.example.cortex_camping.model.Lottery
 import com.example.cortex_camping.ui.components.CalendarLegend
+import com.example.cortex_camping.ui.components.CampsiteRulesDialog
 import com.example.cortex_camping.ui.components.CortexButton
 import com.example.cortex_camping.ui.components.CortexButtonStyle
 import com.example.cortex_camping.ui.components.CortexContentDialog
 import com.example.cortex_camping.ui.components.DateRangeCalendar
+import com.example.cortex_camping.ui.components.GroupedSurface
+import com.example.cortex_camping.ui.components.LinkListItem
 import com.example.cortex_camping.ui.components.formatRange
 import com.example.cortex_camping.ui.components.formatShortDate
 import com.example.cortex_camping.ui.components.nights
+import com.example.cortex_camping.ui.theme.CortexPalette
 import com.example.cortex_camping.ui.theme.CortexTheme
 import java.time.LocalDate
 import java.time.YearMonth
@@ -49,6 +59,8 @@ fun ChooseDatesDialog(
     var month by remember { mutableStateOf(YearMonth.from(windowStart)) }
     var start by remember { mutableStateOf<LocalDate?>(null) }
     var end by remember { mutableStateOf<LocalDate?>(null) }
+    var agreedToRules by remember { mutableStateOf(false) }
+    var showRules by remember { mutableStateOf(false) }
 
     fun clash(a: LocalDate, b: LocalDate) =
         generateSequence(a) { it.plusDays(1) }.takeWhile { it.isBefore(b) }.any { it in taken }
@@ -58,9 +70,39 @@ fun ChooseDatesDialog(
     CortexContentDialog(
         title = "Choose dates",
         onDismiss = onDismiss,
+        footer = {
+            GroupedSurface {
+                LinkListItem(
+                    "Rules & policies",
+                    if (campsite.rules.isBlank()) "No rules added yet" else "Site rules, cancellation & owner instructions",
+                    { showRules = true },
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            // booking stays disabled until the entrant ticks this box
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .toggleable(value = agreedToRules, role = Role.Checkbox, onValueChange = { agreedToRules = it }),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = agreedToRules,
+                    onCheckedChange = null,
+                    colors = CheckboxDefaults.colors(checkedColor = CortexPalette.BrandPrimary),
+                    modifier = Modifier.padding(12.dp),
+                )
+                Text(
+                    "I have read and agree to the campsite rules and policies.",
+                    style = MaterialTheme.typography.bodySmall, color = colors.textPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        },
         actions = {
             CortexButton("Cancel", onDismiss, Modifier.weight(1f), style = CortexButtonStyle.Danger)
-            CortexButton("Confirm dates", { onConfirm(start!!, end!!) }, Modifier.weight(1f), enabled = valid)
+            CortexButton("Confirm dates", { onConfirm(start!!, end!!) }, Modifier.weight(1f), enabled = valid && agreedToRules)
         },
     ) {
         Text(campsite.name, style = CortexTheme.emphasized.bodyMedium, color = colors.textPrimary)
@@ -110,10 +152,8 @@ fun ChooseDatesDialog(
             val picked = if (s != null && e != null) ChronoUnit.DAYS.between(s, e).toInt() else requiredNights
             Text(nights(picked), style = MaterialTheme.typography.bodySmall, color = colors.onAccentContainer)
         }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "By confirming dates, I confirm that I have read and agree to the campsite rules and policies.",
-            style = MaterialTheme.typography.bodySmall, color = colors.textSecondary,
-        )
+    }
+    if (showRules) {
+        CampsiteRulesDialog(campsite.name, campsite.rules, onDismiss = { showRules = false })
     }
 }
