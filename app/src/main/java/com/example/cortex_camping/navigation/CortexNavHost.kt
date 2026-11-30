@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -217,6 +218,10 @@ private fun adminTabFor(route: String?): AdminTab? = when {
     route == Routes.ADMIN_REPORTS -> AdminTab.Reports
     route in adminRoutes -> AdminTab.Dashboard
     else -> null
+}
+
+private fun NavHostController.back() {
+    if (currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) popBackStack()
 }
 
 private fun NavHostController.switchAdminTab(tab: AdminTab) {
@@ -423,7 +428,7 @@ fun CortexApp(
                 LoginRoleScreen(
                     roles = vm.availableRoles,
                     onSelectRole = { selectedRole -> enterAs(selectedRole) },
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.back() },
                 )
             }
             composable(Routes.BROWSE) {
@@ -520,8 +525,8 @@ fun CortexApp(
                 TrailPostRoute(
                     userId = vm.deviceId,
                     campsites = vm.campsites,
-                    onPosted = { if (nav.currentDestination?.route == Routes.TRAILSIDE_POST) nav.popBackStack() },
-                    onBack = { nav.popBackStack() },
+                    onPosted = { if (nav.currentDestination?.route == Routes.TRAILSIDE_POST) nav.back() },
+                    onBack = { nav.back() },
                     onMessage = ::toast,
                 )
             }
@@ -530,7 +535,7 @@ fun CortexApp(
                     userId = vm.deviceId,
                     authorName = vm.trailAuthorName(vm.deviceId),
                     onPost = { nav.navigate(Routes.TRAILSIDE_POST) },
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.back() },
                     onMessage = ::toast,
                 )
             }
@@ -560,7 +565,7 @@ fun CortexApp(
                         joinWaitlist = { vm.joinWaitlist(it) { error -> toast(error ?: "Joined the waitlist") } },
                         leaveWaitlist = { vm.leaveWaitlist(it); toast("Left the waitlist") },
                     ),
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.back() },
                     onOpenMap = { openMap(site) },
                     onOpenRules = { openRules(site) },
                     onMessageHost = { nav.navigate(Routes.chat(id)) },
@@ -575,7 +580,7 @@ fun CortexApp(
             ) { entry ->
                 val id = entry.arguments?.getString("id").orEmpty()
                 val site = vm.campsite(id) ?: return@composable
-                CampsiteReviewsScreen(site, vm.reviewsFor(id), onBack = { nav.popBackStack() })
+                CampsiteReviewsScreen(site, vm.reviewsFor(id), onBack = { nav.back() })
             }
             composable(Routes.PROFILE) {
                 val entrant = vm.entrant ?: return@composable
@@ -583,7 +588,7 @@ fun CortexApp(
                 ProfileScreen(
                     entrant = entrant,
                     onPrefsChange = vm::updatePrefs,
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.back() },
                     onEditProfile = { nav.navigate(Routes.EDIT_PROFILE) },
                     onDeleteProfile = {
                         vm.deleteProfile()
@@ -616,7 +621,7 @@ fun CortexApp(
                             },
                         )
                     },
-                    onCancel = { nav.popBackStack() },
+                    onCancel = { nav.back() },
                 )
             }
             composable(Routes.CHATS) {
@@ -627,7 +632,7 @@ fun CortexApp(
                     },
                     campsiteName = { vm.campsite(it)?.name.orEmpty() },
                     onChat = { nav.navigate(Routes.chat(it.campsiteId)) },
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.back() },
                 )
             }
             composable(Routes.OWNER_CHATS) {
@@ -636,14 +641,14 @@ fun CortexApp(
                     participantName = { vm.entrantName(it.entrantId) },
                     campsiteName = { vm.campsite(it)?.name.orEmpty() },
                     onChat = { nav.navigate(Routes.ownerChat(it.campsiteId, it.entrantId)) },
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.back() },
                 )
             }
             composable(Routes.NOTIFICATIONS) {
                 val notifications = vm.myNotifications
                 NotificationsScreen(
                     notifications = notifications,
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.back() },
                     onMarkAllRead = { vm.markRead(notifications) },
                     onDownloadCsv = { downloadCsv(notifications) },
                     onNotificationClick = { openNotification(it) },
@@ -659,7 +664,7 @@ fun CortexApp(
                     messages = vm.conversation(id, vm.deviceId),
                     userId = vm.deviceId,
                     onSend = { vm.sendMessage(id, vm.deviceId, it) },
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.back() },
                 )
             }
 
@@ -684,7 +689,7 @@ fun CortexApp(
                 OwnerCampsiteDetailsScreen(
                     campsite = site,
                     bookedDates = vm.bookedDates(site),
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.back() },
                     onEdit = { nav.navigate(Routes.ownerCampsiteForm(id)) },
                     onOpenMap = { openMap(site) },
                     onOpenRules = { openRules(site) },
@@ -711,7 +716,7 @@ fun CortexApp(
                             },
                         )
                     },
-                    onCancel = { nav.popBackStack() },
+                    onCancel = { nav.back() },
                 )
             }
             composable(Routes.OWNER_RESERVATIONS) {
@@ -772,7 +777,7 @@ fun CortexApp(
                             // new lotteries sync in the background, the server might not answer until we're back online
                             vm.saveLottery(lottery) { error -> error?.let(::toast) }
                             toast("Lottery created")
-                            nav.popBackStack()
+                            nav.back()
                         } else {
                             saving = true
                             vm.saveLottery(lottery) { error ->
@@ -787,14 +792,14 @@ fun CortexApp(
                             }
                         }
                     },
-                    onCancel = { nav.popBackStack() },
+                    onCancel = { nav.back() },
                 )
             }
             composable(Routes.OWNER_NOTIFICATIONS) {
                 val received = vm.ownerReceived
                 OwnerNotificationsScreen(
                     received = received, sent = vm.ownerSent,
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.back() },
                     onMarkAllRead = { vm.markRead(received) },
                     onDownloadCsv = { downloadCsv(vm.ownerSent) },
                     // the sent tab lists entrants' notifications, which still open owner screens
@@ -816,7 +821,7 @@ fun CortexApp(
                     messages = vm.conversation(campsiteId, entrantId),
                     userId = vm.deviceId,
                     onSend = { vm.sendMessage(campsiteId, entrantId, it) },
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.back() },
                 )
             }
 
@@ -836,23 +841,23 @@ fun CortexApp(
                 AdminCampsitesScreen(
                     campsites = vm.campsites,
                     ownerName = vm::ownerName,
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.back() },
                     onView = { nav.navigate(Routes.campsite(it.campsiteId)) },
                     onDelete = { campsite -> vm.deleteCampsite(campsite) { error -> toast(error ?: "${campsite.name} deleted") } },
                 )
             }
             composable(Routes.ADMIN_USERS) {
-                AdminUsersScreen(vm.managedUsers, onBack = { nav.popBackStack() }, onDelete = { user -> vm.deleteUser(user) { error -> toast(error ?: "${user.name} deleted") } })
+                AdminUsersScreen(vm.managedUsers, onBack = { nav.back() }, onDelete = { user -> vm.deleteUser(user) { error -> toast(error ?: "${user.name} deleted") } })
             }
             composable(Routes.ADMIN_IMAGES) {
-                AdminImagesScreen(vm.campsitesWithImages, vm::ownerName, onBack = { nav.popBackStack() }, onDelete = { campsite -> vm.deleteImage(campsite) { error -> toast(error ?: "Image deleted") } })
+                AdminImagesScreen(vm.campsitesWithImages, vm::ownerName, onBack = { nav.back() }, onDelete = { campsite -> vm.deleteImage(campsite) { error -> toast(error ?: "Image deleted") } })
             }
             composable(Routes.ADMIN_REVIEWS) {
                 com.example.cortex_camping.ui.screens.admin.AdminReviewsScreen(
                     reservations = vm.ratedReservations,
                     campsite = vm::campsite,
                     entrantName = vm::entrantName,
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.back() },
                     onDelete = { reservation ->
                         vm.deleteReview(reservation) { error -> toast(error ?: "Rating removed") }
                     },
@@ -861,12 +866,12 @@ fun CortexApp(
             composable(Routes.ADMIN_REPORTS) {
                 AdminReportsRoute(
                     authorName = vm::trailAuthorName,
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.back() },
                     onViewClip = { nav.navigate(Routes.trailside(it)) },
                     onMessage = ::toast,
                 )
             }
-            composable(Routes.ADMIN_LOGS) { AdminLogsScreen(vm.communicationLogs, onBack = { nav.popBackStack() }) }
+            composable(Routes.ADMIN_LOGS) { AdminLogsScreen(vm.communicationLogs, onBack = { nav.back() }) }
         }
       }
     }
