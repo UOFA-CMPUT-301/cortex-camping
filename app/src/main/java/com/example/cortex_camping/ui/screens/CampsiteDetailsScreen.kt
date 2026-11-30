@@ -80,7 +80,6 @@ fun CampsiteDetailsScreen(
     onOpenRules: () -> Unit,
     onMessageHost: () -> Unit,
     onReviews: () -> Unit,
-    onLotteryDetails: (Lottery) -> Unit,
     initialTab: Int = 0,
     contentPadding: PaddingValues = PaddingValues(),
 ) {
@@ -106,7 +105,7 @@ fun CampsiteDetailsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (tab == 0) AboutTab(campsite, hostName, onOpenMap, onOpenRules, onMessageHost, onReviews)
-                else LotteryTab(campsite, lotteries, userId, actions, onLotteryDetails, campsiteName)
+                else LotteryTab(campsite, lotteries, userId, actions, campsiteName)
             }
         }
     }
@@ -194,7 +193,6 @@ private fun LotteryTab(
     lotteries: List<Lottery>,
     userId: String,
     actions: LotteryActions,
-    onDetails: (Lottery) -> Unit,
     campsiteName: (String) -> String?,
 ) {
     val colors = CortexTheme.colors
@@ -219,7 +217,6 @@ private fun LotteryTab(
             onLeave = { actions.leave(l) },
             onJoinWaitlist = { actions.joinWaitlist(l) },
             onLeaveWaitlist = { actions.leaveWaitlist(l) },
-            onDetails = { onDetails(l) },
         )
     }
 }

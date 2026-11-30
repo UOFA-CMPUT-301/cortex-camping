@@ -211,7 +211,6 @@ fun LotteryEntryCard(
  * button that fits (enter, leave, join or leave the waitlist).
  *
  * @param userId the camper viewing it
- * @param onDetails opens the lottery's details
  * @param note shown on campsites that aren't the lottery's featured one
  */
 @Composable
@@ -222,7 +221,6 @@ fun CampsiteLotteryCard(
     onLeave: () -> Unit,
     onJoinWaitlist: () -> Unit,
     onLeaveWaitlist: () -> Unit,
-    onDetails: () -> Unit,
     modifier: Modifier = Modifier,
     note: String? = null,
 ) {
@@ -234,35 +232,35 @@ fun CampsiteLotteryCard(
     val open = lottery.isRegistrationOpen()
     val opensLater = lottery.status == LotteryStatus.ONGOING && LocalDateTime.now().isBefore(lottery.opensAt)
 
-    data class Ui(val title: String, val body: String, val link: String, val action: @Composable () -> Unit)
+    data class Ui(val title: String, val body: String, val action: @Composable () -> Unit)
 
     val ui = when {
         lottery.entryFor(userId) != null -> Ui(
-            "You are entered", "You are included in the draw on $drawDate.", "Manage entry ›",
+            "You are entered", "You are included in the draw on $drawDate.",
         ) { CortexButton("Leave lottery", onLeave, style = CortexButtonStyle.Danger, size = CortexButtonSize.XSmall, enabled = open) }
 
         lottery.isWaitlisted(userId) -> Ui(
-            "Waitlisted · position ${lottery.waitlistPosition(userId)}", "Not entered in the draw. Waiting for a lottery slot.", "Manage entry ›",
+            "Waitlisted · position ${lottery.waitlistPosition(userId)}", "Not entered in the draw. Waiting for a lottery slot.",
         ) { CortexButton("Leave waitlist", onLeaveWaitlist, style = CortexButtonStyle.Danger, size = CortexButtonSize.XSmall) }
 
         opensLater -> Ui(
-            "Registration not open yet", "Entries open ${formatDate(lottery.opensAt.toLocalDate())} at ${formatTime(lottery.opensAt).lowercase()}.", "Lottery details ›",
+            "Registration not open yet", "Entries open ${formatDate(lottery.opensAt.toLocalDate())} at ${formatTime(lottery.opensAt).lowercase()}.",
         ) { CortexButton("Not open yet", {}, enabled = false) }
 
         !open -> Ui(
-            "Registration closed", "This lottery is no longer taking entries.", "Lottery details ›",
+            "Registration closed", "This lottery is no longer taking entries.",
         ) { CortexButton("Closed", {}, enabled = false) }
 
         !lottery.isFull -> Ui(
-            "You are not entered", "$slotsLeft entry slots available. Enter before registration closes.", "Lottery details ›",
+            "You are not entered", "$slotsLeft entry slots available. Enter before registration closes.",
         ) { CortexButton("Enter lottery", onEnter) }
 
         lottery.hasWaitlist && waitlistLeft > 0 -> Ui(
-            if (lottery.hasWaitlistLimit) "Lottery full · $waitlistLeft waitlist places available" else "Lottery full · waitlist open", "Join the waitlist for a slot. You are not in the draw.", "Manage entry ›",
+            if (lottery.hasWaitlistLimit) "Lottery full · $waitlistLeft waitlist places available" else "Lottery full · waitlist open", "Join the waitlist for a slot. You are not in the draw.",
         ) { CortexButton("Join waitlist", onJoinWaitlist, size = CortexButtonSize.XSmall) }
 
         else -> Ui(
-            "Lottery full", "No entry slots remain. " + if (lottery.hasWaitlist) "Waitlist is full." else "This lottery has no waitlist.", "Lottery details ›",
+            "Lottery full", "No entry slots remain. " + if (lottery.hasWaitlist) "Waitlist is full." else "This lottery has no waitlist.",
         ) { CortexButton("Lottery full", {}, enabled = false) }
     }
 
@@ -288,10 +286,9 @@ fun CampsiteLotteryCard(
             InfoBox(ui.title, ui.body)
             Row(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                InlineLink(ui.link, onDetails)
                 ui.action()
             }
         }

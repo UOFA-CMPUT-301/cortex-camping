@@ -1,7 +1,10 @@
 package com.example.cortex_camping.repository
 
 import android.util.Log
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.example.cortex_camping.model.AvailabilitySchedule
 import com.example.cortex_camping.model.Campsite
 import com.google.firebase.Firebase
@@ -16,6 +19,10 @@ class CampsiteRepository {
     private val db = Firebase.firestore
     private val campsitesRef = db.collection("campsite")
     private val _campsites = mutableStateListOf<Campsite>()
+
+    /** True once the first campsite snapshot has arrived, or failed. */
+    var loaded by mutableStateOf(false)
+        private set
 
     /** Every campsite, kept up to date from Firestore. */
     val campsites: List<Campsite>
@@ -133,6 +140,7 @@ class CampsiteRepository {
 
     init {
         campsitesRef.addSnapshotListener { snapshot, error ->
+            loaded = true
             if (error != null) {
                 Log.e("CampsiteRepository", "Snapshot error", error)
                 return@addSnapshotListener

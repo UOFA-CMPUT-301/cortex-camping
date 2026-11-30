@@ -50,6 +50,7 @@ import com.example.cortex_camping.model.Lottery
 import com.example.cortex_camping.model.AppNotification
 import com.example.cortex_camping.model.NotificationTarget
 import com.example.cortex_camping.ui.components.CampsiteRulesDialog
+import com.example.cortex_camping.ui.components.CortexBackTopBar
 import com.example.cortex_camping.ui.components.CortexBottomBar
 import com.example.cortex_camping.ui.components.CortexButton
 import com.example.cortex_camping.ui.components.CortexButtonSize
@@ -367,7 +368,8 @@ fun CortexApp(
     LaunchedEffect(tappedNotification) {
         val n = tappedNotification ?: return@LaunchedEffect
         val role = if (n.forOwner) Role.Owner else Role.User
-        if (vm.role != role) enterAs(role)
+        // a cold start is still on Welcome, so enter the role even if it's already selected
+        if (vm.role != role || nav.currentDestination?.route == Routes.WELCOME) enterAs(role)
         if (role == Role.Owner || vm.isRegistered || vm.hasAdminProfile) {
             nav.navigate(if (n.forOwner) Routes.OWNER_NOTIFICATIONS else Routes.NOTIFICATIONS)
             openNotification(n)
@@ -395,6 +397,7 @@ fun CortexApp(
                     when {
                         userBar -> CortexBottomBar(selected = tabFor(route), onSelect = { nav.switchTab(it) })
                         showOwnerBar -> OwnerBottomBar(selected = ownerTabFor(route), onSelect = { nav.switchOwnerTab(it) })
+                        showAdminBar -> AdminBottomBar(selected = adminTabFor(route), onSelect = { nav.switchAdminTab(it) })
                     }
                 }
             }
@@ -520,7 +523,7 @@ fun CortexApp(
                     unreadNotifications = vm.unreadCount,
                     onProfileClick = { nav.navigate(Routes.PROFILE) },
                     onNotificationsClick = { nav.navigate(Routes.NOTIFICATIONS) },
-                    onLeave = { vm.leaveLottery(it); toast("You left the lottery") },
+                    onLeave = { vm.leaveLottery(it) { error -> toast(error ?: "You left the lottery") } },
                 )
             }
             composable(
@@ -569,7 +572,9 @@ fun CortexApp(
                 val id = entry.arguments?.getString("id").orEmpty()
                 val site = vm.campsite(id)
                 if (site == null) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    // still loading, or the campsite was deleted (e.g. an old QR code)
+                    if (vm.campsitesLoaded) MissingCampsite(onBack = { nav.back() })
+                    else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     return@composable
                 }
                 CampsiteDetailsScreen(
@@ -580,16 +585,15 @@ fun CortexApp(
                     userId = vm.deviceId,
                     actions = LotteryActions(
                         enter = { l -> vm.enterLottery(l) { error -> toast(error ?: "Entered ${l.name}") } },
-                        leave = { vm.leaveLottery(it) },
+                        leave = { vm.leaveLottery(it) { error -> toast(error ?: "You left the lottery") } },
                         joinWaitlist = { vm.joinWaitlist(it) { error -> toast(error ?: "Joined the waitlist") } },
-                        leaveWaitlist = { vm.leaveWaitlist(it); toast("Left the waitlist") },
+                        leaveWaitlist = { vm.leaveWaitlist(it) { error -> toast(error ?: "Left the waitlist") } },
                     ),
                     onBack = { nav.back() },
                     onOpenMap = { openMap(site) },
                     onOpenRules = { openRules(site) },
                     onMessageHost = { nav.navigate(Routes.chat(id)) },
                     onReviews = { nav.navigate(Routes.campsiteReviews(id)) },
-                    onLotteryDetails = { /* TODO: show the lottery's full details */ },
                     initialTab = entry.arguments?.getInt("tab") ?: 0,
                 )
             }
@@ -601,8 +605,18 @@ fun CortexApp(
                 val site = vm.campsite(id) ?: return@composable
                 CampsiteReviewsScreen(site, vm.reviewsFor(id), onBack = { nav.back() })
             }
-            composable(Routes.PROFILE) {
-                val entrant = vm.entrant ?: return@composable
+            composable(Routes.PROFILE) { entry ->
+                val entrant = vm.entrant
+                if (entrant == null) {
+                    // e.g. an owner who deleted their camper profile; only leave if this screen is still showing
+                    LaunchedEffect(Unit) {
+                        if (nav.currentBackStackEntry == entry) {
+                            toast("This device has no camper profile. Log in as a camper to create one.")
+                            nav.popBackStack()
+                        }
+                    }
+                    return@composable
+                }
                 var showHelp by remember {mutableStateOf(false)}
                 ProfileScreen(
                     entrant = entrant,
@@ -937,6 +951,24 @@ private fun CampsitePickerDialog(
             } else {
                 Text("${site.name}: no dates left")
             }
+        }
+    }
+}
+
+/** Shown in place of a campsite that no longer exists. */
+@Composable
+private fun MissingCampsite(onBack: () -> Unit) {
+    Scaffold(
+        topBar = { CortexBackTopBar("Campsite details", onBack) },
+        containerColor = CortexTheme.colors.surfaceBase,
+        contentWindowInsets = WindowInsets(0),
+    ) { inner ->
+        Box(Modifier.fillMaxSize().padding(inner).padding(16.dp), contentAlignment = Alignment.Center) {
+            Text(
+                "This campsite no longer exists.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = CortexTheme.colors.textSecondary,
+            )
         }
     }
 }
