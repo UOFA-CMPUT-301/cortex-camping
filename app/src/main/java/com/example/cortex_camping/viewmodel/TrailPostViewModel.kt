@@ -21,6 +21,9 @@ import com.example.cortex_camping.util.VideoCompressor
 import com.example.cortex_camping.util.VideoInfo
 import com.example.cortex_camping.util.VideoUtils
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -76,7 +79,7 @@ class TrailPostViewModel(
         val uri = video ?: return onResult("Choose a video first.")
         val info = videoInfo ?: return onResult("Still reading the video.")
         if (isPosting) return
-        viewModelScope.launch {
+        uploads.launch {
             var compressed: File? = null
             try {
                 val upload = prepareUpload(uri, info).also { if (it.file != null) compressed = it.file }
@@ -139,6 +142,7 @@ class TrailPostViewModel(
     companion object {
         private const val TAG = "TrailPostViewModel"
         private const val MP4 = "video/mp4"
+        private val uploads = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
         fun factory(userId: String): ViewModelProvider.Factory = viewModelFactory {
             initializer {

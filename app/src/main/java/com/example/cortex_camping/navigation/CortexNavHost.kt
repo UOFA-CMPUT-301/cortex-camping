@@ -520,7 +520,7 @@ fun CortexApp(
                 TrailPostRoute(
                     userId = vm.deviceId,
                     campsites = vm.campsites,
-                    onPosted = { nav.popBackStack() },
+                    onPosted = { if (nav.currentDestination?.route == Routes.TRAILSIDE_POST) nav.popBackStack() },
                     onBack = { nav.popBackStack() },
                     onMessage = ::toast,
                 )
