@@ -109,7 +109,7 @@ class AdminModerationRepository {
             check(campsite.get("imageUrl") == expectedImage) {
                 "The image changed. Review the new image before deleting it."
             }
-            transaction.update(target, mapOf("rating" to 0, "review" to ""))
+            transaction.update(target, "imageUrl", null)
             null
         }.addOnSuccessListener { onResult(null) }
             .addOnFailureListener { onResult(it.message ?: "Image deletion failed. Please retry.") }
@@ -138,7 +138,8 @@ class AdminModerationRepository {
                     else ((average * count - rating) / remaining).coerceIn(0.0, 5.0)
                 transaction.update(campsiteRef, mapOf("rating" to updatedAverage, "ratingCount" to remaining))
             }
-            transaction.update(target, "rating", 0)
+            // the written review goes with the stars
+            transaction.update(target, mapOf("rating" to 0, "review" to ""))
             null
         }.addOnSuccessListener { onResult(null) }
             .addOnFailureListener { onResult(it.message ?: "Could not remove the rating.") }
