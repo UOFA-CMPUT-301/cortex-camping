@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -68,7 +67,7 @@ data class CommunicationLog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AdminScaffold(
+internal fun AdminScaffold(
     title: String,
     onBack: (() -> Unit)?,
     bottomBar: @Composable () -> Unit = {},
@@ -105,12 +104,13 @@ fun AdminDashboardScreen(
     onReviews: () -> Unit,
     onSpoofUser: () -> Unit,
     onSpoofOwner: () -> Unit,
-) {
+    onReports: () -> Unit = {},
+    ) {
     AdminScaffold(
         "Admin Dashboard", onBack = null,
         bottomBar = {
             Row(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 16.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 CortexButton("Spoof user", onSpoofUser, Modifier.weight(1f))
@@ -124,6 +124,7 @@ fun AdminDashboardScreen(
         item { InfoActionCard("Manage Images", listOf("Review images uploaded to campsites."), "Open images", onImages) }
         item { InfoActionCard("Manage Ratings", listOf("Review and remove campsite ratings."), "Open ratings", onReviews) }
         item { InfoActionCard("Communications Log", listOf("View all sent notifications and messages."), "View logs", onLogs) }
+        item { InfoActionCard("Manage Reports", listOf("Review reported Trailside clips and comments."), "Open reports", onReports) }
     }
 }
 
@@ -252,8 +253,11 @@ fun AdminReviewsScreen(
                 meta = "${reservation.rating} stars · ${reservation.checkIn} – ${reservation.checkOut}",
                 leading = { modifier -> CampsitePhoto(site, modifier) },
             ) {
+                if (reservation.review.isNotBlank()) {
+                    Text("“${reservation.review}”", style = MaterialTheme.typography.bodyMedium, color = CortexTheme.colors.textPrimary)
+                }
                 Text("Booking: ${reservation.bookingId}", style = MaterialTheme.typography.bodySmall)
-                CortexButton("Remove rating", { pending = reservation.bookingId }, Modifier.fillMaxWidth())
+                CortexButton("Remove review", { pending = reservation.bookingId }, Modifier.fillMaxWidth())
             }
         }
     }
@@ -261,9 +265,9 @@ fun AdminReviewsScreen(
         val reservation = reservations.firstOrNull { it.bookingId == id }
         if (reservation == null) { pending = null; return@let }
         CortexConfirmDialog(
-            title = "Remove rating?",
-            text = "This rating will be removed and the campsite average updated. The reservation will be kept.",
-            confirmLabel = "Remove rating",
+            title = "Remove review?",
+            text = "This rating and its review will be removed and the campsite average updated. The reservation will be kept.",
+            confirmLabel = "Remove review",
             destructive = true,
             onConfirm = { onDelete(reservation); pending = null },
             onDismiss = { pending = null },

@@ -14,11 +14,17 @@ import com.example.cortex_camping.model.trailside.ClipRecommender
 import com.example.cortex_camping.model.trailside.InteractionType
 import com.example.cortex_camping.model.trailside.InterestProfile
 import com.example.cortex_camping.model.trailside.InterestRecommender
+import com.example.cortex_camping.model.trailside.ReportReason
+import com.example.cortex_camping.model.trailside.ReportStatus
+import com.example.cortex_camping.model.trailside.ReportTarget
+import com.example.cortex_camping.model.trailside.TrailReport
 import com.example.cortex_camping.model.trailside.TrailClip
 import com.example.cortex_camping.model.trailside.TrailComment
 import com.example.cortex_camping.model.trailside.TrailInteraction
 import com.example.cortex_camping.model.trailside.TrailShareLink
+import com.example.cortex_camping.repository.trailside.FirebaseTrailMediaRepository
 import com.example.cortex_camping.repository.trailside.FirestoreTrailClipRepository
+import com.example.cortex_camping.repository.trailside.FirestoreTrailReportRepository
 import com.example.cortex_camping.repository.trailside.FirestoreTrailCommentRepository
 import com.example.cortex_camping.repository.trailside.FirestoreTrailInteractionRepository
 import com.example.cortex_camping.repository.trailside.FirestoreTrailLikeRepository
@@ -26,6 +32,9 @@ import com.example.cortex_camping.repository.trailside.TrailClipRepository
 import com.example.cortex_camping.repository.trailside.TrailCommentRepository
 import com.example.cortex_camping.repository.trailside.TrailInteractionRepository
 import com.example.cortex_camping.repository.trailside.TrailLikeRepository
+import com.example.cortex_camping.repository.trailside.TrailMediaRepository
+import com.example.cortex_camping.repository.trailside.TrailReportRepository
+import com.example.cortex_camping.repository.trailside.UploadedMedia
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -36,7 +45,10 @@ class TrailsideViewModel(
     private val commentRepository: TrailCommentRepository,
     private val interactionRepository: TrailInteractionRepository,
     private val recommender: ClipRecommender = InterestRecommender(),
-) : ViewModel() {
+    private val reportRepository: TrailReportRepository? = null,
+    private val mediaRepository: TrailMediaRepository? = null,
+    private val isAdmin: Boolean = false,
+    ) : ViewModel() {
 
     private val profile by derivedStateOf { InterestProfile.from(interactionRepository.interactions) }
     private var rankedIds by mutableStateOf(emptyList<String>())
@@ -111,7 +123,74 @@ class TrailsideViewModel(
 
     fun deleteComment(clip: TrailClip, comment: TrailComment, onResult: (String?) -> Unit = {}) {
         if (!canDelete(comment)) return onResult("You can only delete your own comments.")
-        commentRepository.delete(clip.id, comment.id, onResult)
+        commentRepository.delete(clip.id, comment.id) { error ->
+            if (error == null && isAdmin) reportRepository?.resolve(clip.id, comment.id, ReportStatus.REMOVED) {}
+            onResult(error)
+        }
+    }
+
+    // people can report anything except their own clips and comments
+    fun canReport(clip: TrailClip): Boolean = !clip.isAuthor(userId)
+
+    fun canReport(comment: TrailComment): Boolean = !comment.isAuthor(userId)
+
+    fun reportClip(clip: TrailClip, reason: ReportReason?, details: String, onResult: (String?) -> Unit) {
+        val problem = TrailReport.problem(userId, clip.authorId, reason, details)
+        if (problem != null || reason == null) return onResult(problem ?: "Pick a reason.")
+        submitReport(
+            TrailReport(
+                id = TrailReport.idFor(userId, clip.id),
+                reporterId = userId,
+                target = ReportTarget.CLIP,
+                clipId = clip.id,
+                targetAuthorId = clip.authorId,
+                preview = clip.caption.ifBlank { "(no caption)" }.take(TrailReport.PREVIEW_LENGTH),
+                reason = reason,
+                details = details.trim(),
+                createdAt = System.currentTimeMillis(),
+            ),
+            onResult,
+        )
+    }
+
+    fun reportComment(clip: TrailClip, comment: TrailComment, reason: ReportReason?, details: String, onResult: (String?) -> Unit) {
+        val problem = TrailReport.problem(userId, comment.authorId, reason, details)
+        if (problem != null || reason == null) return onResult(problem ?: "Pick a reason.")
+        submitReport(
+            TrailReport(
+                id = TrailReport.idFor(userId, clip.id, comment.id),
+                reporterId = userId,
+                target = ReportTarget.COMMENT,
+                clipId = clip.id,
+                commentId = comment.id,
+                targetAuthorId = comment.authorId,
+                preview = comment.text.take(TrailReport.PREVIEW_LENGTH),
+                reason = reason,
+                details = details.trim(),
+                createdAt = System.currentTimeMillis(),
+            ),
+            onResult,
+        )
+    }
+
+    private fun submitReport(report: TrailReport, onResult: (String?) -> Unit) {
+        val repository = reportRepository ?: return onResult("Reporting isn't available right now.")
+        repository.submit(report, onResult)
+    }
+
+    // admins only: takes down anyone's clip along with its video and its open reports
+    val canRemoveClips: Boolean
+        get() = isAdmin
+
+    fun removeClip(clip: TrailClip, onResult: (String?) -> Unit = {}) {
+        if (!isAdmin) return onResult("Only admins can remove other people's clips.")
+        clipRepository.delete(clip.id) { error ->
+            if (error == null) {
+                mediaRepository?.delete(UploadedMedia(clip.videoUrl, clip.thumbnailUrl))
+                reportRepository?.resolveClip(clip.id, ReportStatus.REMOVED) {}
+            }
+            onResult(error)
+        }
     }
     fun share(clip: TrailClip): String {
         clipRepository.recordShare(clip.id)
@@ -127,21 +206,25 @@ class TrailsideViewModel(
         likeRepository.close()
         commentRepository.close()
         interactionRepository.close()
+        reportRepository?.close()
         super.onCleared()
     }
 
     companion object {
         private const val RECOMMENDED_CAMPSITES = 10
 
-        fun factory(userId: String): ViewModelProvider.Factory = viewModelFactory {
-            initializer {
+        fun factory(userId: String, isAdmin: Boolean = false): ViewModelProvider.Factory = viewModelFactory {
+        initializer {
                 TrailsideViewModel(
                     userId = userId,
                     clipRepository = FirestoreTrailClipRepository(),
                     likeRepository = FirestoreTrailLikeRepository(userId),
                     commentRepository = FirestoreTrailCommentRepository(),
                     interactionRepository = FirestoreTrailInteractionRepository(userId),
-                )
+                    reportRepository = FirestoreTrailReportRepository(),
+                    mediaRepository = FirebaseTrailMediaRepository(),
+                    isAdmin = isAdmin,
+                    )
             }
         }
     }

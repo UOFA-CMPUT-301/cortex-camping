@@ -70,6 +70,7 @@ import com.example.cortex_camping.viewmodel.TrailsideViewModel
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Flag
 import com.example.cortex_camping.ui.components.CortexConfirmDialog
 data class TrailClipActions(
     val onViewed: (TrailClip) -> Unit,
@@ -78,6 +79,9 @@ data class TrailClipActions(
     val onComments: (TrailClip) -> Unit,
     val onShare: (TrailClip) -> Unit,
     val onCampsite: (TrailClip) -> Unit,
+    val canReport: (TrailClip) -> Boolean = { false },
+    val onReport: (TrailClip) -> Unit = {},
+    val onRemove: ((TrailClip) -> Unit)? = null, // admins only
 )
 
 @Composable
@@ -86,15 +90,21 @@ fun TrailsideRoute(
     focusClipId: String?,
     campsiteName: (String) -> String?,
     authorName: (String) -> String,
+    isAdmin: Boolean = false,
     onOpenCampsite: (campsiteId: String) -> Unit,
     onPost: () -> Unit,
     onMyClips: () -> Unit = {},
     onMessage: (String) -> Unit,
-    vm: TrailsideViewModel = viewModel(factory = TrailsideViewModel.factory(userId)),
-) {
+    vm: TrailsideViewModel = viewModel(
+        key = if (isAdmin) "trailside-admin" else "trailside",
+        factory = TrailsideViewModel.factory(userId, isAdmin),
+    ),
+    ) {
     val context = LocalContext.current
     var commentsFor by rememberSaveable { mutableStateOf<String?>(null) }
-
+    var reportingClip by rememberSaveable { mutableStateOf<String?>(null) }
+    var reportingComment by rememberSaveable { mutableStateOf<String?>(null) } // set when a comment is being reported
+    var removingClip by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(focusClipId) {
         focusClipId?.let { vm.focus(it) { onMessage("That clip isn't available any more.") } }
     }
@@ -123,7 +133,10 @@ fun TrailsideRoute(
                 vm.onCampsiteClicked(clip)
                 onOpenCampsite(clip.campsiteId)
             },
-        ),
+            canReport = { vm.canReport(it) },
+            onReport = { clip -> reportingClip = clip.id; reportingComment = null },
+            onRemove = if (vm.canRemoveClips) { clip -> removingClip = clip.id } else null,
+            ),
     )
 
     vm.feed.firstOrNull { it.id == commentsFor }?.let { clip ->
@@ -138,10 +151,36 @@ fun TrailsideRoute(
                 vm.postComment(clip, text) { error -> error?.let(onMessage); onDone(error == null) }
             },
             canDelete = vm::canDelete,
+            canReport = { vm.canReport(it) },
+            onReport = { comment -> reportingClip = clip.id; reportingComment = comment.id },
             onDelete = { comment -> vm.deleteComment(clip, comment) { error -> onMessage(error ?: "Comment deleted") } },
             onDismiss = { commentsFor = null },
         )
     }
+    val reportClip = vm.feed.firstOrNull { it.id == reportingClip }
+    val reportComment = reportingComment?.let { id -> reportClip?.let { c -> vm.comments(c).firstOrNull { it.id == id } } }
+    if (reportClip != null && (reportingComment == null || reportComment != null)) {
+        ReportDialog(
+            title = if (reportComment != null) "Report comment" else "Report clip",
+            onSubmit = { reason, details, onDone ->
+                val finish = { error: String? -> onMessage(error ?: "Thanks, we'll take a look."); onDone(error == null) }
+                if (reportComment != null) vm.reportComment(reportClip, reportComment, reason, details, finish)
+                else vm.reportClip(reportClip, reason, details, finish)
+            },
+            onDismiss = { reportingClip = null; reportingComment = null },
+        )
+    }
+    vm.feed.firstOrNull { it.id == removingClip }?.let { clip ->
+        CortexConfirmDialog(
+            title = "Remove clip?",
+            text = "This clip, its comments and likes will be removed for everyone. This cannot be undone.",
+            confirmLabel = "Remove",
+            destructive = true,
+            onConfirm = { removingClip = null; vm.removeClip(clip) { error -> onMessage(error ?: "Clip removed") } },
+            onDismiss = { removingClip = null },
+        )
+    }
+
 }
 
 @Composable
@@ -332,6 +371,8 @@ private fun TrailActionRail(
         ) { actions.onLike(clip) }
         RailButton(Icons.Outlined.ChatBubbleOutline, "Comments", clip.commentCount) { actions.onComments(clip) }
         RailButton(Icons.Outlined.Share, "Share", clip.shareCount) { actions.onShare(clip) }
+        if (actions.canReport(clip)) RailButton(Icons.Outlined.Flag, "Report", null) { actions.onReport(clip) }
+        actions.onRemove?.let { remove -> RailButton(Icons.Outlined.Delete, "Remove clip", null) { remove(clip) } }
         if (clip.hasCampsite) RailButton(Icons.Outlined.Place, "View campsite", null) { actions.onCampsite(clip) }
         RailButton(
             icon = if (muted) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp,
@@ -363,6 +404,8 @@ fun TrailCommentsSheet(
     authorName: (String) -> String,
     onPost: (text: String, onDone: (Boolean) -> Unit) -> Unit,
     canDelete: (TrailComment) -> Boolean = { false },
+    canReport: (TrailComment) -> Boolean = { false },
+    onReport: (TrailComment) -> Unit = {},
     onDelete: (TrailComment) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
@@ -389,8 +432,13 @@ fun TrailCommentsSheet(
                                 Text(authorName(comment.authorId), style = MaterialTheme.typography.labelLarge, color = colors.textPrimary)
                                 Spacer(Modifier.width(8.dp))
                                 Text(formatRelativeTime(comment.postedAt), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                Spacer(Modifier.weight(1f))
+                                if (canReport(comment)) {
+                                    IconButton(onClick = { onReport(comment) }, modifier = Modifier.size(32.dp)) {
+                                        Icon(Icons.Outlined.Flag, contentDescription = "Report comment", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                                    }
+                                }
                                 if (canDelete(comment)) {
-                                    Spacer(Modifier.weight(1f))
                                     IconButton(onClick = { pendingDelete = comment }, modifier = Modifier.size(32.dp)) {
                                         Icon(Icons.Outlined.Delete, contentDescription = "Delete comment", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                                     }
@@ -424,7 +472,7 @@ fun TrailCommentsSheet(
     pendingDelete?.let { comment ->
         CortexConfirmDialog(
             title = "Delete comment?",
-            text = "Your comment will be removed. This cannot be undone.",
+            text = "This comment will be removed. This cannot be undone.",
             confirmLabel = "Delete",
             destructive = true,
             onConfirm = { onDelete(comment); pendingDelete = null },

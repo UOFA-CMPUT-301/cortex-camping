@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Surface
@@ -229,8 +230,14 @@ enum class TopLevelTab(val item: BottomNavItem) {
     Lotteries(BottomNavItem("My Lotteries", Icons.Outlined.Notifications)),
 }
 
+enum class AdminTab(val item: BottomNavItem) {
+    Dashboard(BottomNavItem("Dashboard", Icons.Outlined.AdminPanelSettings)),
+    Trailside(BottomNavItem("Trailside", Icons.Outlined.PlayCircle)),
+    Reports(BottomNavItem("Reports", Icons.Outlined.Flag)),
+}
 enum class OwnerTab(val item: BottomNavItem) {
     Campsites(BottomNavItem("My Campsites", Icons.Outlined.LocationOn)),
+    Trailside(BottomNavItem("Trailside", Icons.Outlined.PlayCircle)),
     Reservations(BottomNavItem("Reservations", Icons.Outlined.AccountCircle)),
     Lotteries(BottomNavItem("Lotteries", Icons.Outlined.Notifications)),
 }
@@ -250,6 +257,14 @@ fun OwnerBottomBar(
     modifier: Modifier = Modifier,
     windowInsets: WindowInsets = androidx.compose.material3.NavigationBarDefaults.windowInsets,
 ) = CortexNavigationBar(OwnerTab.entries.map { it.item }, selected?.ordinal, { onSelect(OwnerTab.entries[it]) }, modifier, windowInsets)
+
+@Composable
+fun AdminBottomBar(
+    selected: AdminTab?,
+    onSelect: (AdminTab) -> Unit,
+    modifier: Modifier = Modifier,
+    windowInsets: WindowInsets = androidx.compose.material3.NavigationBarDefaults.windowInsets,
+) = CortexNavigationBar(AdminTab.entries.map { it.item }, selected?.ordinal, { onSelect(AdminTab.entries[it]) }, modifier, windowInsets)
 
 @Composable
 fun CortexNavigationBar(

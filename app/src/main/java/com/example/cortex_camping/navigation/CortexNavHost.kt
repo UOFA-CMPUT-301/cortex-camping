@@ -59,6 +59,8 @@ import com.example.cortex_camping.ui.components.LocalChatsAction
 import com.example.cortex_camping.ui.screens.ChatsScreen
 import com.example.cortex_camping.ui.components.OwnerBottomBar
 import com.example.cortex_camping.ui.components.OwnerTab
+import com.example.cortex_camping.ui.components.AdminBottomBar
+import com.example.cortex_camping.ui.components.AdminTab
 import com.example.cortex_camping.ui.components.TopLevelTab
 import com.example.cortex_camping.ui.components.HelpDocsDialog
 import com.example.cortex_camping.ui.screens.WelcomeScreen
@@ -82,6 +84,7 @@ import com.example.cortex_camping.ui.screens.admin.AdminImagesScreen
 import com.example.cortex_camping.ui.screens.admin.AdminLogsScreen
 import com.example.cortex_camping.ui.screens.admin.AdminUsersScreen
 import com.example.cortex_camping.ui.screens.owner.CampsiteFormScreen
+import com.example.cortex_camping.ui.screens.admin.AdminReportsRoute
 import com.example.cortex_camping.ui.screens.owner.LotteryFormScreen
 import com.example.cortex_camping.ui.screens.owner.OwnerCampsiteDetailsScreen
 import com.example.cortex_camping.ui.screens.owner.OwnerCampsitesScreen
@@ -137,6 +140,7 @@ object Routes {
     const val ADMIN_IMAGES = "admin/images"
     const val ADMIN_REVIEWS = "admin/reviews"
     const val ADMIN_LOGS = "admin/logs"
+    const val ADMIN_REPORTS = "admin/reports"
 
     fun reservations(chooseLotteryId: String? = null) = "reservations" + (chooseLotteryId?.let { "?choose=$it" } ?: "")
     fun campsite(id: String, lotteryTab: Boolean = false) = "campsite/$id?tab=${if (lotteryTab) 1 else 0}"
@@ -184,6 +188,7 @@ private fun NavHostController.switchTab(tab: TopLevelTab) {
 
 private fun ownerTabFor(route: String?): OwnerTab? = when (route) {
     Routes.OWNER_CAMPSITES -> OwnerTab.Campsites
+    Routes.TRAILSIDE -> OwnerTab.Trailside
     Routes.OWNER_RESERVATIONS -> OwnerTab.Reservations
     Routes.OWNER_LOTTERIES -> OwnerTab.Lotteries
     else -> null
@@ -192,11 +197,35 @@ private fun ownerTabFor(route: String?): OwnerTab? = when (route) {
 private fun NavHostController.switchOwnerTab(tab: OwnerTab) {
     val route = when (tab) {
         OwnerTab.Campsites -> Routes.OWNER_CAMPSITES
+        OwnerTab.Trailside -> Routes.trailside()
         OwnerTab.Reservations -> Routes.OWNER_RESERVATIONS
         OwnerTab.Lotteries -> Routes.OWNER_LOTTERIES
     }
     navigate(route) {
         popUpTo(Routes.OWNER_CAMPSITES) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+private val adminRoutes = setOf(
+    Routes.ADMIN, Routes.ADMIN_CAMPSITES, Routes.ADMIN_USERS, Routes.ADMIN_IMAGES,
+    Routes.ADMIN_REVIEWS, Routes.ADMIN_LOGS, Routes.ADMIN_REPORTS,
+)
+
+private fun adminTabFor(route: String?): AdminTab? = when {
+    route == Routes.TRAILSIDE -> AdminTab.Trailside
+    route == Routes.ADMIN_REPORTS -> AdminTab.Reports
+    route in adminRoutes -> AdminTab.Dashboard
+    else -> null
+}
+
+private fun NavHostController.switchAdminTab(tab: AdminTab) {
+    if (tab == AdminTab.Dashboard) {
+        popBackStack(Routes.ADMIN, inclusive = false)
+        return
+    }
+    navigate(if (tab == AdminTab.Trailside) Routes.trailside() else Routes.ADMIN_REPORTS) {
+        popUpTo(Routes.ADMIN) { saveState = true }
         launchSingleTop = true
         restoreState = true
     }
@@ -221,7 +250,11 @@ fun CortexApp(
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     val showUserBar = tabFor(route) != null || route in setOf(Routes.CAMPSITE, Routes.PROFILE, Routes.EDIT_PROFILE, Routes.NOTIFICATIONS)
-    val showOwnerBar = route in setOf(Routes.OWNER_CAMPSITES, Routes.OWNER_RESERVATIONS, Routes.OWNER_LOTTERIES, Routes.OWNER_NOTIFICATIONS)
+    // Trailside is a tab for every role, so the bar has to match who is looking at it
+    val onTrailside = route == Routes.TRAILSIDE
+    val showAdminBar = vm.role == Role.Admin && (route in adminRoutes || onTrailside)
+    val showOwnerBar = route in setOf(Routes.OWNER_CAMPSITES, Routes.OWNER_RESERVATIONS, Routes.OWNER_LOTTERIES, Routes.OWNER_NOTIFICATIONS) ||
+            (vm.role == Role.Owner && onTrailside)
     var showRolePicker by remember { mutableStateOf(false) }
     // true while an owner with no camper profile (e.g. they deleted it) is registering one from role select
     var registeringCamper by rememberSaveable { mutableStateOf(false) }
@@ -323,8 +356,8 @@ fun CortexApp(
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            val userBar = showUserBar && vm.role != Role.Admin
-            val shouldShowBar = (userBar || showOwnerBar) && route !in setOf(Routes.WELCOME, Routes.LOGIN_ROLE, Routes.REGISTER)
+            val userBar = showUserBar && vm.role != Role.Admin && !(vm.role == Role.Owner && onTrailside)
+            val shouldShowBar = (userBar || showOwnerBar || showAdminBar) && route !in setOf(Routes.WELCOME, Routes.LOGIN_ROLE, Routes.REGISTER)
 
             AnimatedVisibility(
                 visible = shouldShowBar,
@@ -473,6 +506,7 @@ fun CortexApp(
             ) { entry ->
                 TrailsideRoute(
                     userId = vm.deviceId,
+                    isAdmin = vm.role == Role.Admin,
                     focusClipId = entry.arguments?.getString(TrailShareLink.CLIP_ARG),
                     campsiteName = { vm.campsite(it)?.name },
                     authorName = vm::trailAuthorName,
@@ -793,6 +827,7 @@ fun CortexApp(
                     onImages = { nav.navigate(Routes.ADMIN_IMAGES) },
                     onLogs = { nav.navigate(Routes.ADMIN_LOGS) },
                     onReviews = { nav.navigate(Routes.ADMIN_REVIEWS) },
+                    onReports = { nav.navigate(Routes.ADMIN_REPORTS) },
                     onSpoofUser = { enterAs(Role.User); toast("Using your admin profile as a camper") },
                     onSpoofOwner = { enterAs(Role.Owner); toast("Using your admin profile as a campsite owner") },
                 )
@@ -821,6 +856,14 @@ fun CortexApp(
                     onDelete = { reservation ->
                         vm.deleteReview(reservation) { error -> toast(error ?: "Rating removed") }
                     },
+                )
+            }
+            composable(Routes.ADMIN_REPORTS) {
+                AdminReportsRoute(
+                    authorName = vm::trailAuthorName,
+                    onBack = { nav.popBackStack() },
+                    onViewClip = { nav.navigate(Routes.trailside(it)) },
+                    onMessage = ::toast,
                 )
             }
             composable(Routes.ADMIN_LOGS) { AdminLogsScreen(vm.communicationLogs, onBack = { nav.popBackStack() }) }
