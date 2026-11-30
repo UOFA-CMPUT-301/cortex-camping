@@ -60,6 +60,7 @@ import com.example.cortex_camping.ui.screens.ChatsScreen
 import com.example.cortex_camping.ui.components.OwnerBottomBar
 import com.example.cortex_camping.ui.components.OwnerTab
 import com.example.cortex_camping.ui.components.TopLevelTab
+import com.example.cortex_camping.ui.components.HelpDocsDialog
 import com.example.cortex_camping.ui.screens.WelcomeScreen
 import com.example.cortex_camping.ui.screens.LoginRoleScreen
 import com.example.cortex_camping.ui.screens.BrowseScreen
@@ -544,6 +545,7 @@ fun CortexApp(
             }
             composable(Routes.PROFILE) {
                 val entrant = vm.entrant ?: return@composable
+                var showHelp by remember {mutableStateOf(false)}
                 ProfileScreen(
                     entrant = entrant,
                     onPrefsChange = vm::updatePrefs,
@@ -553,8 +555,12 @@ fun CortexApp(
                         vm.deleteProfile()
                         nav.navigate(Routes.WELCOME) { popUpTo(0) { inclusive = true } } // user is taken back to the welcome page after choosing to delete profile
                     },
-                    onHelp = { /* TODO: open the help docs */ },
+                    onHelp = { showHelp = true },
                 )
+
+                if (showHelp) {
+                    HelpDocsDialog(onDismiss = { showHelp = false })
+                }
             }
             composable(Routes.EDIT_PROFILE) {
                 val entrant = vm.entrant ?: return@composable
@@ -835,6 +841,11 @@ fun CortexApp(
             onDismiss = { showRolePicker = false },
         )
     }
+}
+
+@Composable
+fun HelpDocsDialog(onDismiss: () -> Unit) {
+    TODO("Not yet implemented")
 }
 
 // shown to winners of a lottery that covers several campsites: pick the one you want, the rest are released
